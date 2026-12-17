@@ -240,8 +240,15 @@ class _DataAdminPageState extends State<DataAdminPage> {
       future = Supabase.instance.client.rpc('admin_list_topup_requests')
         .then((v) => List<Map<String, dynamic>>.from(v as List));
     } else {
-      future = Supabase.instance.client.from(table).select().limit(100)
-        .then((v) => List<Map<String, dynamic>>.from(v));
+      final orderColumn = table == 'wallets'
+          ? 'updated_at'
+          : table == 'task_completions' ? 'completed_at' : 'created_at';
+      final selection = table == 'profiles'
+          ? 'id,display_name,first_name,last_name,phone,preferred_language,referral_code,created_at'
+          : '*';
+      future = Supabase.instance.client.from(table).select(selection)
+          .order(orderColumn, ascending: false).limit(100)
+          .then((v) => List<Map<String, dynamic>>.from(v));
     }
   }
 
