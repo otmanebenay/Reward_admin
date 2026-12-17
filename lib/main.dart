@@ -132,7 +132,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final dynamic result = await client.rpc('admin_get_my_role');
       final dynamic rawRole = result is Map ? result['role'] : result;
       final role = rawRole?.toString();
-      const allowedRoles = {'owner', 'admin', 'finance', 'support', 'viewer'};
+      const allowedRoles = {'owner', 'admin', 'finance', 'support'};
       if (role == null || !allowedRoles.contains(role)) {
         throw AuthException('هذا الحساب لا يملك صلاحية دخول لوحة الإدارة.');
       }
