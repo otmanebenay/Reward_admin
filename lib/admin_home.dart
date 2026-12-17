@@ -135,7 +135,7 @@ class FinanceReportPage extends StatelessWidget {
       if (snapshot.hasError) {
         return Center(child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('تعذر تحميل التقرير المالي وفق صلاحيات الخادم.\\n${snapshot.error}',
+          child: Text('تعذر تحميل التقرير المالي وفق صلاحيات الخادم.\n${snapshot.error}',
             textAlign: TextAlign.center),
         ));
       }
