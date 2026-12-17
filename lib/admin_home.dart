@@ -311,7 +311,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
   ]);
 
   String _rowTitle(Map<String, dynamic> row) {
-    for (final k in ['email','title_ar','subject','operator','offer_name','transaction_id','click_id','role','status']) {
+    for (final k in ['display_name','first_name','title_ar','subject','operator','offer_name','transaction_type','description','transaction_id','click_id','role','status','phone']) {
       if (row[k] != null && row[k].toString().isNotEmpty) return row[k].toString();
     }
     return row['id']?.toString() ?? 'سجل';
@@ -344,7 +344,7 @@ class StaticAdminPage extends StatelessWidget {
 
 String _fieldLabel(String key) {
   const labels = {
-    'id':'المعرّف','user_id':'معرّف المستخدم','email':'البريد الإلكتروني','first_name':'الاسم الأول',
+    'id':'المعرّف','user_id':'معرّف المستخدم','email':'البريد الإلكتروني','display_name':'اسم العرض','phone':'الهاتف','preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
     'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث','status':'الحالة',
     'title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة','reward_points':'المكافأة بالنقاط',
     'is_active':'نشط','available_points':'النقاط المتاحة','reserved_points':'النقاط المحجوزة',
