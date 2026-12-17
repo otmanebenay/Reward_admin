@@ -11,11 +11,11 @@ const adminSections = <AdminSection>[
   AdminSection('المعاملات', Icons.receipt_long_outlined, 'wallet_transactions'),
   AdminSection('طلبات الشحن', Icons.payments_outlined, 'topup_requests'),
   AdminSection('الإحالات', Icons.group_add_outlined, 'referrals'),
-  AdminSection('الدعم', Icons.support_agent_outlined, 'support_tickets'),
-  AdminSection('إشعارات التطبيق', Icons.notifications_outlined, 'app_notifications'),
-  AdminSection('Offerwall', Icons.campaign_outlined, 'offerwall_events'),
-  AdminSection('TPlayAd', Icons.ads_click_outlined, 'tplayad_events'),
-  AdminSection('المشرفون والصلاحيات', Icons.admin_panel_settings_outlined, 'admin_roles'),
+  AdminSection('الدعم', Icons.support_agent_outlined, null),
+  AdminSection('إشعارات التطبيق', Icons.notifications_outlined, null),
+  AdminSection('Offerwall', Icons.campaign_outlined, null),
+  AdminSection('TPlayAd', Icons.ads_click_outlined, null),
+  AdminSection('المشرفون والصلاحيات', Icons.admin_panel_settings_outlined, null),
   AdminSection('المالية والتقارير', Icons.query_stats_outlined, 'wallet_transactions'),
   AdminSection('سجل التدقيق', Icons.history_outlined, null),
   AdminSection('الإعدادات', Icons.settings_outlined, null),
@@ -39,7 +39,11 @@ class _AdminHomeState extends State<AdminHome> {
   int index = 0;
   @override
   Widget build(BuildContext context) {
-    final section = adminSections[index];
+    final sections = widget.role == 'support'
+        ? <AdminSection>[adminSections[0], adminSections[8]]
+        : adminSections;
+    if (index >= sections.length) index = 0;
+    final section = sections[index];
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF17243A),
@@ -65,14 +69,16 @@ class _AdminHomeState extends State<AdminHome> {
           ])),
         ListTile(leading: const Icon(Icons.verified_user_outlined), title: Text('الصلاحية: ' + widget.role)),
         const Divider(height: 1),
-        Expanded(child: ListView.builder(itemCount: adminSections.length, itemBuilder: (context, i) =>
-          ListTile(selected: i == index, leading: Icon(adminSections[i].icon), title: Text(adminSections[i].title),
+        Expanded(child: ListView.builder(itemCount: sections.length, itemBuilder: (context, i) =>
+          ListTile(selected: i == index, leading: Icon(sections[i].icon), title: Text(sections[i].title),
             onTap: () { setState(() => index = i); Navigator.pop(context); }))),
       ]))),
       body: section.table == null
-        ? (index == 0 ? const OverviewPage() : StaticAdminPage(section: section, role: widget.role))
+        ? (index == 0 && widget.role != 'support'
+            ? const OverviewPage()
+            : StaticAdminPage(section: section, role: widget.role))
         : DataAdminPage(key: ValueKey(section.title), section: section),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
         onDestinationSelected: (i) => setState(() => index = i),
         destinations: const [
@@ -96,7 +102,6 @@ class OverviewPage extends StatelessWidget {
       CountCard(title: 'المستخدمون', table: 'profiles', icon: Icons.people_outline),
       CountCard(title: 'المهام', table: 'tasks', icon: Icons.task_alt),
       CountCard(title: 'طلبات الشحن', table: 'topup_requests', icon: Icons.payments_outlined),
-      CountCard(title: 'تذاكر الدعم', table: 'support_tickets', icon: Icons.support_agent),
       CountCard(title: 'المعاملات', table: 'wallet_transactions', icon: Icons.receipt_long),
       CountCard(title: 'الإحالات', table: 'referrals', icon: Icons.group_add),
     ]),
@@ -235,9 +240,13 @@ class StaticAdminPage extends StatelessWidget {
     Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(
       section.title == 'سجل التدقيق'
         ? 'سجل التدقيق غير مهيأ في قاعدة البيانات. يجب إنشاء سجل خادمي قبل عرض أحداث إدارية موثوقة.'
-        : 'هذه الوحدة ضمن التطبيق، لكن لا توجد حالياً واجهة خادم آمنة لهذه البيانات. لن نعرض سجلات وهمية أو نسمح بتغييرات غير محمية.',
+        : section.title == 'الدعم'
+          ? 'وحدة الدعم تحتاج إلى صلاحية قراءة وواجهة خادمية للرد وتغيير حالة التذكرة. الوصول غير ممنوح حالياً في قاعدة البيانات، لذلك لن نعرض بيانات المستخدمين أو نعدك بإرسال رد غير منفذ.'
+          : section.title == 'المشرفون والصلاحيات'
+            ? 'يمكن التحقق من دور حسابك الحالي فقط. عرض قائمة المشرفين أو تعديل الأدوار يحتاج إلى واجهة خادمية مخصصة تحمي حساب المالك.'
+            : 'هذه الوحدة ضمن التطبيق، لكن لا توجد حالياً صلاحية قراءة أو واجهة خادم آمنة لهذه البيانات. لن نعرض سجلات وهمية أو نسمح بتغييرات غير محمية.',
       textAlign: TextAlign.center))),
-    if (section.title == 'الإعدادات')
+    if (section.title == 'الإعدادات' || section.title == 'المشرفون والصلاحيات')
       Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined), title: const Text('حساب المشرف'), subtitle: Text('الدور الحالي: ' + role))),
   ]);
 }
