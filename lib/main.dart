@@ -69,7 +69,12 @@ class _AdminGateState extends State<AdminGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (_verifiedRole != null) return AdminHome(role: _verifiedRole!);
+    if (_verifiedRole != null) {
+      return AdminHome(
+        role: _verifiedRole!,
+        onLogout: () => setState(() => _verifiedRole = null),
+      );
+    }
     return LoginScreen(
       configured: widget.configured,
       onAuthorized: (role) => setState(() => _verifiedRole = role),
