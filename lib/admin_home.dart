@@ -77,7 +77,9 @@ class _AdminHomeState extends State<AdminHome> {
         ? (index == 0 && widget.role != 'support'
             ? const OverviewPage()
             : StaticAdminPage(section: section, role: widget.role))
-        : DataAdminPage(key: ValueKey('${section.title}-$refreshVersion'), section: section),
+        : section.title == 'المالية والتقارير'
+            ? FinanceReportPage(key: ValueKey('finance-$refreshVersion'))
+            : DataAdminPage(key: ValueKey('${section.title}-$refreshVersion'), section: section),
       bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
         onDestinationSelected: (i) => setState(() => index = i),
@@ -109,6 +111,95 @@ class OverviewPage extends StatelessWidget {
     const Card(child: Padding(padding: EdgeInsets.all(16), child: Text(
       'تعرض الصفحات البيانات التي تسمح بها سياسات الخادم. إذا منع الخادم الوصول فستظهر رسالة صلاحيات بدلاً من بيانات تجريبية.'))),
   ]);
+}
+
+class FinanceReportPage extends StatelessWidget {
+  const FinanceReportPage({super.key});
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final rows = await Supabase.instance.client
+        .from('wallet_transactions')
+        .select('points,transaction_type,description,created_at')
+        .order('created_at', ascending: false)
+        .limit(500);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _load(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('تعذر تحميل التقرير المالي وفق صلاحيات الخادم.\\n${snapshot.error}',
+            textAlign: TextAlign.center),
+        ));
+      }
+      final rows = snapshot.data ?? [];
+      var credits = 0.0;
+      var debits = 0.0;
+      for (final row in rows) {
+        final points = (row['points'] as num?)?.toDouble() ?? 0;
+        if (points >= 0) {
+          credits += points;
+        } else {
+          debits += points.abs();
+        }
+      }
+      final net = credits - debits;
+      return ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('ملخص دفتر النقاط', style: TextStyle(
+          fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF17243A))),
+        const SizedBox(height: 5),
+        const Text('الأرقام محسوبة من آخر 500 حركة متاحة، وليست كشفاً محاسبياً كاملاً.'),
+        const SizedBox(height: 14),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          _FinanceMetric(title: 'إجمالي الإضافات', value: credits, icon: Icons.trending_up),
+          _FinanceMetric(title: 'إجمالي الخصومات', value: debits, icon: Icons.trending_down),
+          _FinanceMetric(title: 'الصافي', value: net, icon: Icons.account_balance),
+        ]),
+        const SizedBox(height: 18),
+        Text('أحدث الحركات (${rows.length})',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        const SizedBox(height: 8),
+        if (rows.isEmpty) const Text('لا توجد حركات في النتائج الحالية.'),
+        ...rows.take(50).map((row) {
+          final points = (row['points'] as num?)?.toDouble() ?? 0;
+          return Card(elevation: 0, child: ListTile(
+            title: Text(row['transaction_type']?.toString() ?? 'حركة'),
+            subtitle: Text(row['description']?.toString() ?? ''),
+            trailing: Text('${points > 0 ? '+' : ''}${points.toStringAsFixed(0)}',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+          ));
+        }),
+      ]);
+    },
+  );
+}
+
+class _FinanceMetric extends StatelessWidget {
+  const _FinanceMetric({required this.title, required this.value, required this.icon});
+  final String title;
+  final double value;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: (MediaQuery.sizeOf(context).width - 42) / 2,
+    child: Card(elevation: 0, child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: const Color(0xFF4F7CFF)),
+        const SizedBox(height: 8),
+        Text(title, style: const TextStyle(color: Colors.black54)),
+        Text(value.toStringAsFixed(0), style: const TextStyle(
+          fontSize: 21, fontWeight: FontWeight.bold)),
+      ]),
+    )),
+  );
 }
 
 class CountCard extends StatelessWidget {
