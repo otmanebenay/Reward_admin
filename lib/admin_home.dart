@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'main.dart' as app;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const adminSections = <AdminSection>[
@@ -29,8 +28,9 @@ class AdminSection {
 }
 
 class AdminHome extends StatefulWidget {
-  const AdminHome({super.key, required this.role});
+  const AdminHome({super.key, required this.role, required this.onLogout});
   final String role;
+  final VoidCallback onLogout;
   @override
   State<AdminHome> createState() => _AdminHomeState();
 }
@@ -54,8 +54,7 @@ class _AdminHomeState extends State<AdminHome> {
           IconButton(onPressed: () async {
             await Supabase.instance.client.auth.signOut();
             if (!context.mounted) return;
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const app.RewardAdminApp(configured: true)), (_) => false);
+            widget.onLogout();
           }, icon: const Icon(Icons.logout), tooltip: 'تسجيل الخروج'),
         ],
       ),
