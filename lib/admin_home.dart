@@ -537,7 +537,7 @@ class _ProviderEventsPageState extends State<ProviderEventsPage> {
             onTap: () => showModalBottomSheet(context: context, builder: (_) => SafeArea(
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16),
                 children: r.entries.map((e) => ListTile(title: Text(_fieldLabel(e.key)),
-                  subtitle: SelectableText(e.value?.toString() ?? '—'))).toList()))));
+                  subtitle: SelectableText(e.value?.toString() ?? '—'))).toList())))));
       }));
   });
 }
