@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'main.dart' as app;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const adminSections = <AdminSection>[
@@ -50,7 +51,7 @@ class _AdminHomeState extends State<AdminHome> {
             await Supabase.instance.client.auth.signOut();
             if (!context.mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(builder: (_) => const RewardAdminApp(configured: true)), (_) => false);
+              MaterialPageRoute(builder: (_) => const app.RewardAdminApp(configured: true)), (_) => false);
           }, icon: const Icon(Icons.logout), tooltip: 'تسجيل الخروج'),
         ],
       ),
