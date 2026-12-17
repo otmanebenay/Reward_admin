@@ -133,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       // لا تفتح اللوحة إلا بعد أن يعيد الخادم دوراً إدارياً موثوقاً.
-      // يجب إنشاء هذه الدالة ومراجعة صلاحياتها في Supabase قبل تفعيل الدخول.
+      // تتحقق الدالة على الخادم من الدور المرتبط بالمستخدم المصادق عليه.
       final dynamic result = await client.rpc('admin_get_my_role');
       final dynamic rawRole = result is Map ? result['role'] : result;
       final role = rawRole?.toString();
