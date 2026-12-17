@@ -38,48 +38,74 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   int index = 0;
   int refreshVersion = 0;
+  List<AdminSection> get sections {
+    if (widget.role == 'support') return [adminSections[0], adminSections[8]];
+    if (widget.role == 'finance') {
+      return adminSections.where((s) => !{
+        'الدعم','إشعارات التطبيق','المشرفون والصلاحيات','الإعدادات'
+      }.contains(s.title)).toList();
+    }
+    return adminSections;
+  }
+
+  Widget page(AdminSection s) {
+    final key = ValueKey('${s.title}-${refreshVersion}');
+    switch (s.title) {
+      case 'نظرة عامة':
+        return widget.role == 'support'
+            ? const Center(child: Text('مرحباً بك في وحدة دعم Reward.'))
+            : const OverviewPage();
+      case 'الدعم': return SupportTicketsPage(key: key);
+      case 'إشعارات التطبيق': return NotificationsPage(key: key);
+      case 'Offerwall': return ProviderEventsPage(key: key, provider: 'offerwall');
+      case 'TPlayAd': return ProviderEventsPage(key: key, provider: 'tplayad');
+      case 'المشرفون والصلاحيات': return StaffRolesPage(key: key);
+      case 'سجل التدقيق': return AuditLogsPage(key: key);
+      case 'المالية والتقارير': return FinanceReportPage(key: key);
+      case 'الإعدادات': return StaticAdminPage(section: s, role: widget.role);
+      default: return DataAdminPage(key: key, section: s, role: widget.role);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final sections = widget.role == 'support'
-        ? <AdminSection>[adminSections[0], adminSections[8]]
-        : adminSections;
-    if (index >= sections.length) index = 0;
-    final section = sections[index];
+    final items = sections;
+    if (index >= items.length) index = 0;
+    final s = items[index];
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF17243A),
         foregroundColor: Colors.white,
-        title: Text(section.title),
+        title: Text(s.title),
         actions: [
-          IconButton(onPressed: () => setState(() => refreshVersion++), icon: const Icon(Icons.refresh), tooltip: 'تحديث'),
+          IconButton(onPressed: () => setState(() => refreshVersion++),
+              icon: const Icon(Icons.refresh), tooltip: 'تحديث'),
           IconButton(onPressed: () async {
             await Supabase.instance.client.auth.signOut();
-            if (!context.mounted) return;
-            widget.onLogout();
+            if (context.mounted) widget.onLogout();
           }, icon: const Icon(Icons.logout), tooltip: 'تسجيل الخروج'),
         ],
       ),
       drawer: Drawer(child: SafeArea(child: Column(children: [
-        Container(width: double.infinity, padding: const EdgeInsets.all(20), color: const Color(0xFF17243A),
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.admin_panel_settings, color: Colors.white, size: 38),
-            SizedBox(height: 10),
-            Text('Reward Admin', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-            Text('بوابة الإدارة', style: TextStyle(color: Colors.white70)),
-          ])),
-        ListTile(leading: const Icon(Icons.verified_user_outlined), title: Text('الصلاحية: ' + widget.role)),
+        Container(width: double.infinity, padding: const EdgeInsets.all(20),
+          color: const Color(0xFF17243A), child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.admin_panel_settings, color: Colors.white, size: 38),
+              SizedBox(height: 10),
+              Text('Reward Admin', style: TextStyle(color: Colors.white,
+                fontSize: 20, fontWeight: FontWeight.bold)),
+              Text('بوابة الإدارة', style: TextStyle(color: Colors.white70)),
+            ])),
+        ListTile(leading: const Icon(Icons.verified_user_outlined),
+          title: Text('الصلاحية: ${widget.role}')),
         const Divider(height: 1),
-        Expanded(child: ListView.builder(itemCount: sections.length, itemBuilder: (context, i) =>
-          ListTile(selected: i == index, leading: Icon(sections[i].icon), title: Text(sections[i].title),
+        Expanded(child: ListView.builder(itemCount: items.length,
+          itemBuilder: (context, i) => ListTile(
+            selected: i == index, leading: Icon(items[i].icon),
+            title: Text(items[i].title),
             onTap: () { setState(() => index = i); Navigator.pop(context); }))),
       ]))),
-      body: section.table == null
-        ? (index == 0 && widget.role != 'support'
-            ? const OverviewPage()
-            : StaticAdminPage(section: section, role: widget.role))
-        : section.title == 'المالية والتقارير'
-            ? FinanceReportPage(key: ValueKey('finance-$refreshVersion'))
-            : DataAdminPage(key: ValueKey('${section.title}-$refreshVersion'), section: section),
+      body: page(s),
       bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
         onDestinationSelected: (i) => setState(() => index = i),
@@ -96,7 +122,8 @@ class OverviewPage extends StatelessWidget {
   const OverviewPage({super.key});
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('لوحة متابعة Reward', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold, color: Color(0xFF17243A))),
+    const Text('لوحة متابعة Reward', style: TextStyle(fontSize: 23,
+      fontWeight: FontWeight.bold, color: Color(0xFF17243A))),
     const SizedBox(height: 6),
     const Text('ملخص مباشر من قاعدة البيانات وفق صلاحيات حسابك.'),
     const SizedBox(height: 16),
@@ -109,97 +136,8 @@ class OverviewPage extends StatelessWidget {
     ]),
     const SizedBox(height: 18),
     const Card(child: Padding(padding: EdgeInsets.all(16), child: Text(
-      'تعرض الصفحات البيانات التي تسمح بها سياسات الخادم. إذا منع الخادم الوصول فستظهر رسالة صلاحيات بدلاً من بيانات تجريبية.'))),
+      'تُنفّذ العمليات الإدارية الحساسة عبر دوال خادمية تتحقق من صلاحية الحساب.'))),
   ]);
-}
-
-class FinanceReportPage extends StatelessWidget {
-  const FinanceReportPage({super.key});
-
-  Future<List<Map<String, dynamic>>> _load() async {
-    final rows = await Supabase.instance.client
-        .from('wallet_transactions')
-        .select('points,transaction_type,description,created_at')
-        .order('created_at', ascending: false)
-        .limit(500);
-    return List<Map<String, dynamic>>.from(rows);
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _load(),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.hasError) {
-        return Center(child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('تعذر تحميل التقرير المالي وفق صلاحيات الخادم.\n${snapshot.error}',
-            textAlign: TextAlign.center),
-        ));
-      }
-      final rows = snapshot.data ?? [];
-      var credits = 0.0;
-      var debits = 0.0;
-      for (final row in rows) {
-        final points = (row['points'] as num?)?.toDouble() ?? 0;
-        if (points >= 0) {
-          credits += points;
-        } else {
-          debits += points.abs();
-        }
-      }
-      final net = credits - debits;
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('ملخص دفتر النقاط', style: TextStyle(
-          fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF17243A))),
-        const SizedBox(height: 5),
-        const Text('الأرقام محسوبة من آخر 500 حركة متاحة، وليست كشفاً محاسبياً كاملاً.'),
-        const SizedBox(height: 14),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          _FinanceMetric(title: 'إجمالي الإضافات', value: credits, icon: Icons.trending_up),
-          _FinanceMetric(title: 'إجمالي الخصومات', value: debits, icon: Icons.trending_down),
-          _FinanceMetric(title: 'الصافي', value: net, icon: Icons.account_balance),
-        ]),
-        const SizedBox(height: 18),
-        Text('أحدث الحركات (${rows.length})',
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-        const SizedBox(height: 8),
-        if (rows.isEmpty) const Text('لا توجد حركات في النتائج الحالية.'),
-        ...rows.take(50).map((row) {
-          final points = (row['points'] as num?)?.toDouble() ?? 0;
-          return Card(elevation: 0, child: ListTile(
-            title: Text(row['transaction_type']?.toString() ?? 'حركة'),
-            subtitle: Text(row['description']?.toString() ?? ''),
-            trailing: Text('${points > 0 ? '+' : ''}${points.toStringAsFixed(0)}',
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-          ));
-        }),
-      ]);
-    },
-  );
-}
-
-class _FinanceMetric extends StatelessWidget {
-  const _FinanceMetric({required this.title, required this.value, required this.icon});
-  final String title;
-  final double value;
-  final IconData icon;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: (MediaQuery.sizeOf(context).width - 42) / 2,
-    child: Card(elevation: 0, child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: const Color(0xFF4F7CFF)),
-        const SizedBox(height: 8),
-        Text(title, style: const TextStyle(color: Colors.black54)),
-        Text(value.toStringAsFixed(0), style: const TextStyle(
-          fontSize: 21, fontWeight: FontWeight.bold)),
-      ]),
-    )),
-  );
 }
 
 class CountCard extends StatelessWidget {
@@ -209,26 +147,28 @@ class CountCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: (MediaQuery.sizeOf(context).width - 42) / 2,
-    child: Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: const Color(0xFF4F7CFF)), const SizedBox(height: 8),
-      Text(title, style: const TextStyle(color: Colors.black54)),
-      FutureBuilder<int>(future: Supabase.instance.client.from(table).count(CountOption.exact),
-        builder: (context, s) => Text(s.hasError ? 'غير متاح' : s.hasData ? s.data.toString() : '…',
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
-    ]))),
+    child: Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: const Color(0xFF4F7CFF)), const SizedBox(height: 8),
+        Text(title, style: const TextStyle(color: Colors.black54)),
+        FutureBuilder<int>(future: Supabase.instance.client.from(table).count(CountOption.exact),
+          builder: (context, s) => Text(s.hasError ? 'غير متاح' : s.hasData ? s.data.toString() : '…',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+      ]))),
   );
 }
 
 class DataAdminPage extends StatefulWidget {
-  const DataAdminPage({super.key, required this.section});
+  const DataAdminPage({super.key, required this.section, required this.role});
   final AdminSection section;
+  final String role;
   @override
   State<DataAdminPage> createState() => _DataAdminPageState();
 }
 
 class _DataAdminPageState extends State<DataAdminPage> {
   final search = TextEditingController();
-  late Future<List<Map<String, dynamic>>> future;
+  late Future<List<Map<String,dynamic>>> future;
   @override
   void initState() { super.initState(); load(); }
   @override
@@ -238,128 +178,566 @@ class _DataAdminPageState extends State<DataAdminPage> {
     final table = widget.section.table!;
     if (table == 'topup_requests') {
       future = Supabase.instance.client.rpc('admin_list_topup_requests')
-        .then((v) => List<Map<String, dynamic>>.from(v as List));
+        .then((v) => List<Map<String,dynamic>>.from(v as List));
     } else {
-      final orderColumn = table == 'wallets'
-          ? 'updated_at'
+      final order = table == 'wallets' ? 'updated_at'
           : table == 'task_completions' ? 'completed_at' : 'created_at';
-      final selection = table == 'profiles'
-          ? 'id,display_name,first_name,last_name,phone,preferred_language,referral_code,created_at'
-          : '*';
-      future = Supabase.instance.client.from(table).select(selection)
-          .order(orderColumn, ascending: false).limit(100)
-          .then((v) => List<Map<String, dynamic>>.from(v));
+      final cols = table == 'profiles'
+          ? 'id,display_name,first_name,last_name,phone,preferred_language,referral_code,created_at' : '*';
+      future = Supabase.instance.client.from(table).select(cols)
+        .order(order, ascending: false).limit(100)
+        .then((v) => List<Map<String,dynamic>>.from(v));
     }
   }
 
-  Future<void> finish(Map<String, dynamic> row, bool success) async {
+  void toast(String s) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+
+  Future<void> saveTask([Map<String,dynamic>? row]) async {
+    final ar = TextEditingController(text: row?['title_ar']?.toString());
+    final fr = TextEditingController(text: row?['title_fr']?.toString());
+    final dar = TextEditingController(text: row?['description_ar']?.toString());
+    final dfr = TextEditingController(text: row?['description_fr']?.toString());
+    final points = TextEditingController(text: row?['reward_points']?.toString() ?? '10');
+    final limit = TextEditingController(text: row?['daily_limit']?.toString() ?? '');
+    String type = row?['task_type']?.toString() ?? 'daily';
+    bool active = row?['is_active'] == true;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: Text(row == null ? 'إضافة مهمة' : 'تعديل المهمة'),
+        content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ar, decoration: const InputDecoration(labelText: 'العنوان بالعربية')),
+            TextField(controller: fr, decoration: const InputDecoration(labelText: 'العنوان بالفرنسية')),
+            TextField(controller: dar, maxLines: 2, decoration: const InputDecoration(labelText: 'الوصف بالعربية')),
+            TextField(controller: dfr, maxLines: 2, decoration: const InputDecoration(labelText: 'الوصف بالفرنسية')),
+            DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'نوع المهمة'),
+              items: const [
+                DropdownMenuItem(value: 'daily', child: Text('يومية')),
+                DropdownMenuItem(value: 'video', child: Text('فيديو')),
+                DropdownMenuItem(value: 'survey', child: Text('استبيان')),
+                DropdownMenuItem(value: 'offer', child: Text('عرض')),
+                DropdownMenuItem(value: 'challenge', child: Text('تحدي')),
+              ], onChanged: (v) => setDialog(() => type = v ?? 'daily')),
+            TextField(controller: points, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'المكافأة بالنقاط')),
+            TextField(controller: limit, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'الحد اليومي (اختياري)')),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
+              title: const Text('تفعيل المهمة'), onChanged: (v) => setDialog(() => active = v)),
+          ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('حفظ')),
+        ],
+      )));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_save_task', params: {
+          'p_task_id': row?['id'], 'p_title_ar': ar.text.trim(),
+          'p_title_fr': fr.text.trim().isEmpty ? null : fr.text.trim(),
+          'p_description_ar': dar.text.trim().isEmpty ? null : dar.text.trim(),
+          'p_description_fr': dfr.text.trim().isEmpty ? null : dfr.text.trim(),
+          'p_task_type': type, 'p_reward_points': int.parse(points.text.trim()),
+          'p_is_active': active, 'p_starts_at': row?['starts_at'],
+          'p_ends_at': row?['ends_at'],
+          'p_daily_limit': limit.text.trim().isEmpty ? null : int.parse(limit.text.trim()),
+        });
+        toast('تم حفظ المهمة.'); setState(load);
+      } catch (e) { toast('تعذر حفظ المهمة: $e'); }
+    }
+    ar.dispose(); fr.dispose(); dar.dispose(); dfr.dispose(); points.dispose(); limit.dispose();
+  }
+
+  Future<void> review(Map<String,dynamic> row, String status) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(status == 'approved' ? 'اعتماد الإنجاز؟' : 'رفض الإنجاز؟'),
+      content: const Text('اعتماد الإنجاز يفعّل آلية المكافأة الخادمية ويسجل القرار في سجل التدقيق.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('تأكيد')),
+      ]));
+    if (ok != true) return;
+    try {
+      await Supabase.instance.client.rpc('admin_review_task_completion',
+        params: {'p_completion_id': row['id'], 'p_status': status});
+      toast('تم إرسال قرار المراجعة.'); setState(load);
+    } catch (e) { toast('تعذر تنفيذ المراجعة: $e'); }
+  }
+
+  Future<void> finishTopup(Map<String,dynamic> row, bool success) async {
     final note = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(success ? 'اعتماد طلب الشحن' : 'رفض طلب الشحن'),
-      content: TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'ملاحظة المشرف')),
+      content: TextField(controller: note, maxLines: 3,
+        decoration: const InputDecoration(labelText: 'ملاحظة المشرف')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد')),
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('تأكيد')),
       ]));
-    if (ok != true) { note.dispose(); return; }
-    try {
-      await Supabase.instance.client.rpc('admin_finish_topup', params: {
-        'p_request_id': row['id'], 'p_success': success,
-        'p_admin_note': note.text.trim().isEmpty ? null : note.text.trim(),
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إرسال القرار إلى الخادم.')));
-        setState(load);
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر تنفيذ العملية: ' + e.toString())));
-    } finally { note.dispose(); }
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_finish_topup', params: {
+          'p_request_id': row['id'], 'p_success': success,
+          'p_admin_note': note.text.trim().isEmpty ? null : note.text.trim(),
+        });
+        toast('تم إرسال القرار وتسجيله في سجل التدقيق.'); setState(load);
+      } catch (e) { toast('تعذر تنفيذ العملية: $e'); }
+    }
+    note.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.all(14), child: TextField(controller: search, onChanged: (_) => setState(() {}),
+    if (widget.section.table == 'tasks' && {'owner','admin'}.contains(widget.role))
+      Padding(padding: const EdgeInsets.fromLTRB(14,12,14,0), child: SizedBox(width: double.infinity,
+        child: FilledButton.icon(onPressed: () => saveTask(), icon: const Icon(Icons.add),
+          label: const Text('إضافة مهمة')))),
+    Padding(padding: const EdgeInsets.all(14), child: TextField(controller: search,
+      onChanged: (_) => setState(() {}),
       decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'بحث في النتائج'))),
-    Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: future, builder: (context, s) {
+    Expanded(child: FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context,s) {
       if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-      if (s.hasError) return Center(child: Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.lock_outline, size: 42, color: Color(0xFFB54708)),
-        Text('تعذر تحميل ' + widget.section.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        const SizedBox(height: 8),
-        Text('قد تمنع سياسات الخادم الوصول إلى هذه الوحدة. لن نتجاوز الصلاحيات من التطبيق.\\n' + s.error.toString(), textAlign: TextAlign.center),
-        OutlinedButton.icon(onPressed: () => setState(load), icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
-      ])));
+      if (s.hasError) return ErrorPanel(title: 'تعذر تحميل ${widget.section.title}',
+        error: s.error.toString(), onRetry: () => setState(load));
       final q = search.text.toLowerCase().trim();
-      final rows = (s.data ?? []).where((r) => q.isEmpty || r.values.any((v) => v.toString().toLowerCase().contains(q))).toList();
+      final rows = (s.data ?? []).where((r) => q.isEmpty ||
+        r.values.any((v) => v.toString().toLowerCase().contains(q))).toList();
       if (rows.isEmpty) return const Center(child: Text('لا توجد سجلات مطابقة.'));
-      return RefreshIndicator(onRefresh: () async => setState(load), child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 12), itemCount: rows.length, itemBuilder: (context, i) {
-          final row = rows[i];
-          final title = _rowTitle(row);
-          final sub = row.entries.where((e) => !['id','payload'].contains(e.key) && e.value != null)
-            .take(4).map((e) => _fieldLabel(e.key) + ': ' + e.value.toString()).join(' • ');
-          return Card(elevation: 0, child: ListTile(
-            title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(sub, maxLines: 3, overflow: TextOverflow.ellipsis),
-            trailing: widget.section.table == 'topup_requests' && row['status'] == 'pending'
-              ? PopupMenuButton<bool>(onSelected: (v) => finish(row, v), itemBuilder: (_) => const [
+      return RefreshIndicator(onRefresh: () async => setState(load),
+        child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 12),
+          itemCount: rows.length, itemBuilder: (context,i) {
+            final row = rows[i];
+            final title = _rowTitle(row);
+            final sub = row.entries.where((e) => !['id','payload'].contains(e.key) && e.value != null)
+              .take(4).map((e) => _fieldLabel(e.key)+': '+e.value.toString()).join(' • ');
+            Widget? trailing;
+            if (widget.section.table == 'topup_requests' && ['pending','processing'].contains(row['status'])) {
+              trailing = PopupMenuButton<bool>(onSelected: (v) => finishTopup(row,v), itemBuilder: (_) => const [
                 PopupMenuItem(value: true, child: Text('اعتماد وإتمام')),
                 PopupMenuItem(value: false, child: Text('رفض الطلب')),
-              ]) : const Icon(Icons.chevron_left),
-            onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) =>
-              SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(18), children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19)),
-                ...row.entries.where((e) => e.key != 'payload').map((e) => ListTile(
-                  title: Text(_fieldLabel(e.key)), subtitle: SelectableText(e.value?.toString() ?? '—'))),
-              ]))),
-          ));
-        }));
+              ]);
+            } else if (widget.section.table == 'tasks' && {'owner','admin'}.contains(widget.role)) {
+              trailing = IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => saveTask(row));
+            } else if (widget.section.table == 'task_completions' && row['status'] == 'pending' &&
+                {'owner','admin'}.contains(widget.role)) {
+              trailing = PopupMenuButton<String>(onSelected: (v) => review(row,v), itemBuilder: (_) => const [
+                PopupMenuItem(value: 'approved', child: Text('اعتماد')),
+                PopupMenuItem(value: 'rejected', child: Text('رفض')),
+              ]);
+            }
+            return Card(elevation: 0, child: ListTile(
+              title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(sub, maxLines: 3, overflow: TextOverflow.ellipsis),
+              trailing: trailing ?? const Icon(Icons.chevron_left),
+              onTap: () => showModalBottomSheet(context: context, isScrollControlled: true,
+                builder: (_) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(18),
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold,fontSize: 19)),
+                    ...row.entries.where((e) => e.key != 'payload').map((e) => ListTile(
+                      title: Text(_fieldLabel(e.key)),
+                      subtitle: SelectableText(e.value?.toString() ?? '—'))),
+                  ]))),
+            ));
+          }));
     })),
   ]);
 
-  String _rowTitle(Map<String, dynamic> row) {
-    for (final k in ['display_name','first_name','title_ar','subject','operator','offer_name','transaction_type','description','transaction_id','click_id','role','status','phone']) {
+  String _rowTitle(Map<String,dynamic> row) {
+    for (final k in ['display_name','first_name','title_ar','subject','operator','offer_name',
+      'transaction_type','description','transaction_id','click_id','role','status','phone']) {
       if (row[k] != null && row[k].toString().isNotEmpty) return row[k].toString();
     }
     return row['id']?.toString() ?? 'سجل';
   }
 }
 
-class StaticAdminPage extends StatelessWidget {
-  const StaticAdminPage({super.key, required this.section, required this.role});
-  final AdminSection section;
-  final String role;
+class SupportTicketsPage extends StatefulWidget {
+  const SupportTicketsPage({super.key});
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
-    Icon(section.icon, size: 44, color: const Color(0xFF4F7CFF)),
-    const SizedBox(height: 12),
-    Text(section.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-    const SizedBox(height: 12),
-    Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(
-      section.title == 'سجل التدقيق'
-        ? 'سجل التدقيق غير مهيأ في قاعدة البيانات. يجب إنشاء سجل خادمي قبل عرض أحداث إدارية موثوقة.'
-        : section.title == 'الدعم'
-          ? 'وحدة الدعم تحتاج إلى صلاحية قراءة وواجهة خادمية للرد وتغيير حالة التذكرة. الوصول غير ممنوح حالياً في قاعدة البيانات، لذلك لن نعرض بيانات المستخدمين أو نعدك بإرسال رد غير منفذ.'
-          : section.title == 'المشرفون والصلاحيات'
-            ? 'يمكن التحقق من دور حسابك الحالي فقط. عرض قائمة المشرفين أو تعديل الأدوار يحتاج إلى واجهة خادمية مخصصة تحمي حساب المالك.'
-            : 'هذه الوحدة ضمن التطبيق، لكن لا توجد حالياً صلاحية قراءة أو واجهة خادم آمنة لهذه البيانات. لن نعرض سجلات وهمية أو نسمح بتغييرات غير محمية.',
-      textAlign: TextAlign.center))),
-    if (section.title == 'الإعدادات' || section.title == 'المشرفون والصلاحيات')
-      Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined), title: const Text('حساب المشرف'), subtitle: Text('الدور الحالي: ' + role))),
+  State<SupportTicketsPage> createState() => _SupportTicketsPageState();
+}
+class _SupportTicketsPageState extends State<SupportTicketsPage> {
+  String status = 'all';
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); load(); }
+  void load() {
+    future = Supabase.instance.client.rpc('admin_list_support_tickets', params: {
+      'p_status': status == 'all' ? null : status, 'p_limit': 300,
+    }).then((v) => List<Map<String,dynamic>>.from(v as List));
+  }
+  Future<void> reply(Map<String,dynamic> row) async {
+    final text = TextEditingController(text: row['admin_reply']?.toString() ?? '');
+    String next = 'answered';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx,setDialog) => AlertDialog(
+        title: const Text('الرد على تذكرة الدعم'),
+        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(row['subject']?.toString() ?? 'تذكرة دعم'),
+          TextField(controller: text, maxLines: 5, decoration: const InputDecoration(labelText: 'رد المشرف')),
+          DropdownButtonFormField<String>(value: next, decoration: const InputDecoration(labelText: 'الحالة'),
+            items: const [
+              DropdownMenuItem(value: 'in_progress', child: Text('قيد المعالجة')),
+              DropdownMenuItem(value: 'answered', child: Text('تم الرد')),
+              DropdownMenuItem(value: 'closed', child: Text('مغلقة')),
+            ], onChanged: (v) => setDialog(() => next = v ?? 'answered')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('إرسال الرد')),
+        ],
+      )));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_reply_support_ticket', params: {
+          'p_ticket_id': row['id'], 'p_reply': text.text.trim(), 'p_status': next,
+        });
+        toast('تم حفظ الرد وتحديث حالة التذكرة.'); setState(load);
+      } catch (e) { toast('تعذر إرسال الرد: $e'); }
+    }
+    text.dispose();
+  }
+  void toast(String s) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Padding(padding: const EdgeInsets.all(12), child: DropdownButtonFormField<String>(
+      value: status, decoration: const InputDecoration(labelText: 'تصفية التذاكر'),
+      items: const [
+        DropdownMenuItem(value: 'all', child: Text('كل الحالات')),
+        DropdownMenuItem(value: 'open', child: Text('مفتوحة')),
+        DropdownMenuItem(value: 'in_progress', child: Text('قيد المعالجة')),
+        DropdownMenuItem(value: 'answered', child: Text('تم الرد')),
+        DropdownMenuItem(value: 'closed', child: Text('مغلقة')),
+      ], onChanged: (v) => setState(() { status = v ?? 'all'; load(); }))),
+    Expanded(child: FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context,s) {
+      if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (s.hasError) return ErrorPanel(title: 'تعذر تحميل تذاكر الدعم',
+        error: s.error.toString(), onRetry: () => setState(load));
+      final rows = s.data ?? [];
+      if (rows.isEmpty) return const Center(child: Text('لا توجد تذاكر حالياً.'));
+      return RefreshIndicator(onRefresh: () async => setState(load), child: ListView.builder(
+        itemCount: rows.length, itemBuilder: (context,i) {
+          final r = rows[i];
+          return Card(margin: const EdgeInsets.symmetric(horizontal: 12,vertical: 5),
+            child: ListTile(title: Text(r['subject']?.toString() ?? 'تذكرة'),
+              subtitle: Text('${r['status']} • ${r['message'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.reply_outlined),
+              onTap: () => showModalBottomSheet(context: context, isScrollControlled: true,
+                builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(r['subject']?.toString() ?? '', style: const TextStyle(fontSize: 19,fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8), Text(r['message']?.toString() ?? ''),
+                    if (r['admin_reply'] != null) ...[const Divider(), const Text('آخر رد'), Text(r['admin_reply'].toString())],
+                    const SizedBox(height: 14),
+                    FilledButton.icon(onPressed: () { Navigator.pop(context); reply(r); },
+                      icon: const Icon(Icons.reply), label: const Text('الرد وتحديث الحالة')),
+                  ]))))),
+          );
+        }));
+    })),
   ]);
 }
 
-String _fieldLabel(String key) {
-  const labels = {
-    'id':'المعرّف','user_id':'معرّف المستخدم','email':'البريد الإلكتروني','display_name':'اسم العرض','phone':'الهاتف','preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
-    'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث','status':'الحالة',
-    'title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة','reward_points':'المكافأة بالنقاط',
-    'is_active':'نشط','available_points':'النقاط المتاحة','reserved_points':'النقاط المحجوزة',
-    'points':'النقاط','transaction_type':'نوع المعاملة','description':'الوصف','operator':'شركة الاتصالات',
-    'phone_number':'رقم الهاتف','amount_mad':'المبلغ بالدرهم','points_reserved':'النقاط المحجوزة',
-    'admin_note':'ملاحظة المشرف','processed_at':'تاريخ المعالجة','inviter_id':'صاحب الإحالة',
-    'invitee_id':'المستخدم المحال','subject':'الموضوع','message':'الرسالة','admin_reply':'رد الدعم',
-    'role':'الصلاحية','offer_name':'اسم العرض','offer_id':'معرّف العرض','transaction_id':'معرّف المعاملة',
+class NotificationsPage extends StatefulWidget {
+  const NotificationsPage({super.key});
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+class _NotificationsPageState extends State<NotificationsPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); load(); }
+  void load() {
+    future = Supabase.instance.client.rpc('admin_list_app_notifications', params: {'p_limit':300})
+      .then((v) => List<Map<String,dynamic>>.from(v as List));
+  }
+  Future<void> create() async {
+    final title = TextEditingController(), body = TextEditingController(), uid = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('إرسال إشعار'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان الإشعار')),
+        TextField(controller: body, maxLines: 4, decoration: const InputDecoration(labelText: 'نص الإشعار')),
+        TextField(controller: uid, decoration: const InputDecoration(labelText: 'معرّف مستخدم محدد (اتركه فارغاً للجميع)')),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('إرسال')),
+      ]));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_create_app_notification', params: {
+          'p_user_id': uid.text.trim().isEmpty ? null : uid.text.trim(),
+          'p_title': title.text.trim(), 'p_body': body.text.trim(),
+        });
+        toast('تم إنشاء الإشعار.'); setState(load);
+      } catch (e) { toast('تعذر إرسال الإشعار: $e'); }
+    }
+    title.dispose(); body.dispose(); uid.dispose();
+  }
+  void toast(String s) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity,
+      child: FilledButton.icon(onPressed: create, icon: const Icon(Icons.add_alert),
+        label: const Text('إرسال إشعار جديد')))),
+    Expanded(child: FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context,s) {
+      if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (s.hasError) return ErrorPanel(title: 'تعذر تحميل الإشعارات',
+        error: s.error.toString(), onRetry: () => setState(load));
+      final rows = s.data ?? [];
+      if (rows.isEmpty) return const Center(child: Text('لا توجد إشعارات.'));
+      return RefreshIndicator(onRefresh: () async => setState(load), child: ListView.builder(
+        itemCount: rows.length, itemBuilder: (context,i) => Card(
+          margin: const EdgeInsets.symmetric(horizontal: 12,vertical: 5),
+          child: ListTile(leading: const Icon(Icons.notifications_outlined),
+            title: Text(rows[i]['title']?.toString() ?? ''),
+            subtitle: Text('${rows[i]['body'] ?? ''}\n${rows[i]['user_id'] == null ? 'إشعار عام' : 'لمستخدم محدد'}',
+              maxLines: 4, overflow: TextOverflow.ellipsis)))));
+    })),
+  ]);
+}
+
+class ProviderEventsPage extends StatefulWidget {
+  const ProviderEventsPage({super.key, required this.provider});
+  final String provider;
+  @override
+  State<ProviderEventsPage> createState() => _ProviderEventsPageState();
+}
+class _ProviderEventsPageState extends State<ProviderEventsPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); load(); }
+  void load() {
+    final rpc = widget.provider == 'offerwall' ? 'admin_list_offerwall_events' : 'admin_list_tplayad_events';
+    future = Supabase.instance.client.rpc(rpc, params: {'p_limit':300})
+      .then((v) => List<Map<String,dynamic>>.from(v as List));
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context,s) {
+    if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+    if (s.hasError) return ErrorPanel(title: 'تعذر تحميل سجلات ${widget.provider}',
+      error: s.error.toString(), onRetry: () => setState(load));
+    final rows = s.data ?? [];
+    if (rows.isEmpty) return const Center(child: Text('لا توجد أحداث مسجلة.'));
+    return RefreshIndicator(onRefresh: () async => setState(load), child: ListView.builder(
+      itemCount: rows.length, itemBuilder: (context,i) {
+        final r = rows[i];
+        final name = r['offer_name']?.toString() ?? r['transaction_id']?.toString() ?? r['click_id']?.toString() ?? 'حدث';
+        return Card(margin: const EdgeInsets.symmetric(horizontal:12,vertical:5),
+          child: ListTile(title: Text(name),
+            subtitle: Text('الحالة: ${r['status']} • المكافأة: ${r['reward'] ?? r['currency_amount'] ?? '—'} • ${r['processing_status'] ?? ''}'),
+            onTap: () => showModalBottomSheet(context: context, builder: (_) => SafeArea(
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16),
+                children: r.entries.map((e) => ListTile(title: Text(_fieldLabel(e.key)),
+                  subtitle: SelectableText(e.value?.toString() ?? '—'))).toList()))));
+      }));
+  });
+}
+
+class StaffRolesPage extends StatefulWidget {
+  const StaffRolesPage({super.key});
+  @override
+  State<StaffRolesPage> createState() => _StaffRolesPageState();
+}
+class _StaffRolesPageState extends State<StaffRolesPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); load(); }
+  void load() {
+    future = Supabase.instance.client.rpc('admin_list_staff_roles')
+      .then((v) => List<Map<String,dynamic>>.from(v as List));
+  }
+  void toast(String s) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  }
+  Future<void> assign() async {
+    final id = TextEditingController(); String role = 'support';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      StatefulBuilder(builder: (ctx,setDialog) => AlertDialog(
+        title: const Text('إضافة مشرف أو تعديل صلاحية'),
+        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: id, decoration: const InputDecoration(labelText: 'معرّف حساب المستخدم في Auth')),
+          DropdownButtonFormField<String>(value: role, decoration: const InputDecoration(labelText: 'الدور'),
+            items: const [
+              DropdownMenuItem(value:'admin',child:Text('مشرف إداري')),
+              DropdownMenuItem(value:'finance',child:Text('مالية')),
+              DropdownMenuItem(value:'support',child:Text('دعم')),
+            ], onChanged: (v) => setDialog(() => role = v ?? 'support')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('حفظ الصلاحية')),
+        ],
+      )));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_set_staff_role', params: {'p_user_id':id.text.trim(),'p_role':role});
+        toast('تم تحديث الصلاحية.'); setState(load);
+      } catch (e) { toast('تعذر تحديث الصلاحية: $e'); }
+    }
+    id.dispose();
+  }
+  Future<void> remove(String id) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('إزالة صلاحية المشرف؟'),
+      content: Text('سيتم إزالة الدور الإداري للحساب $id.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('إزالة')),
+      ]));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_set_staff_role', params: {'p_user_id':id,'p_role':null});
+        toast('تمت إزالة الصلاحية.'); setState(load);
+      } catch (e) { toast('تعذر إزالة الصلاحية: $e'); }
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Padding(padding: const EdgeInsets.all(12), child: SizedBox(width: double.infinity,
+      child: FilledButton.icon(onPressed: assign, icon: const Icon(Icons.person_add_alt),
+        label: const Text('إضافة مشرف')))),
+    Expanded(child: FutureBuilder<List<Map<String,dynamic>>>(future: future, builder: (context,s) {
+      if (s.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (s.hasError) return ErrorPanel(title: 'قائمة المشرفين متاحة للمالك فقط',
+        error: s.error.toString(), onRetry: () => setState(load));
+      final rows = s.data ?? [];
+      return ListView.builder(itemCount: rows.length, itemBuilder: (context,i) {
+        final r = rows[i]; final id = r['user_id'].toString();
+        return Card(margin: const EdgeInsets.symmetric(horizontal:12,vertical:5),
+          child: ListTile(leading: const Icon(Icons.verified_user_outlined),
+            title: Text(r['role'].toString()), subtitle: SelectableText(id),
+            trailing: r['role'] == 'owner' ? const Chip(label: Text('المالك'))
+              : IconButton(icon: const Icon(Icons.person_remove_outlined), onPressed: () => remove(id))));
+      });
+    })),
+  ]);
+}
+
+class AuditLogsPage extends StatefulWidget {
+  const AuditLogsPage({super.key});
+  @override
+  State<AuditLogsPage> createState() => _AuditLogsPageState();
+}
+class _AuditLogsPageState extends State<AuditLogsPage> {
+  late Future<List<Map<String,dynamic>>> future;
+  @override
+  void initState() { super.initState(); load(); }
+  void load() {
+    future = Supabase.instance.client.rpc('admin_list_audit_logs',params:{'p_limit':300})
+      .then((v) => List<Map<String,dynamic>>.from(v as List));
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,s) {
+    if (s.connectionState == ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
+    if (s.hasError) return ErrorPanel(title:'تعذر تحميل سجل التدقيق',error:s.error.toString(),onRetry:()=>setState(load));
+    final rows=s.data??[];
+    if (rows.isEmpty) return const Center(child:Text('لا توجد أحداث إدارية مسجلة حتى الآن.'));
+    return RefreshIndicator(onRefresh:() async=>setState(load),child:ListView.builder(itemCount:rows.length,itemBuilder:(context,i){
+      final r=rows[i];
+      return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:ListTile(
+        leading:const Icon(Icons.history),title:Text(r['action']?.toString()??''),
+        subtitle:Text('${r['actor_role']} • ${r['target_type']} • ${r['created_at']}'),
+        onTap:()=>showModalBottomSheet(context:context,builder:(_)=>SafeArea(child:Padding(
+          padding:const EdgeInsets.all(16),child:SelectableText(r.toString()))))));
+    }));
+  });
+}
+
+class FinanceReportPage extends StatelessWidget {
+  const FinanceReportPage({super.key});
+  Future<List<Map<String,dynamic>>> load() async {
+    final v=await Supabase.instance.client.from('wallet_transactions')
+      .select('points,transaction_type,description,created_at')
+      .order('created_at',ascending:false).limit(500);
+    return List<Map<String,dynamic>>.from(v);
+  }
+  @override
+  Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:load(),builder:(context,s){
+    if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(s.hasError)return ErrorPanel(title:'تعذر تحميل التقرير المالي',error:s.error.toString(),onRetry:()=>{});
+    final rows=s.data??[]; double plus=0,minus=0;
+    for(final r in rows){final p=(r['points'] as num?)?.toDouble()??0;if(p>=0){plus+=p;}else{minus+=p.abs();}}
+    return ListView(padding:const EdgeInsets.all(16),children:[
+      const Text('ملخص دفتر النقاط',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+      const SizedBox(height:5),const Text('الأرقام محسوبة من آخر 500 حركة متاحة، وليست كشفاً محاسبياً كاملاً.'),
+      const SizedBox(height:14),Wrap(spacing:10,runSpacing:10,children:[
+        FinanceMetric(title:'الإضافات',value:plus,icon:Icons.trending_up),
+        FinanceMetric(title:'الخصومات',value:minus,icon:Icons.trending_down),
+        FinanceMetric(title:'الصافي',value:plus-minus,icon:Icons.account_balance),
+      ]),
+      const SizedBox(height:18),Text('أحدث الحركات (${rows.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
+      ...rows.take(50).map((r){final p=(r['points'] as num?)?.toDouble()??0;return Card(elevation:0,child:ListTile(
+        title:Text(r['transaction_type']?.toString()??'حركة'),subtitle:Text(r['description']?.toString()??''),
+        trailing:Text('${p>0?'+':''}${p.toStringAsFixed(0)}',style:const TextStyle(fontWeight:FontWeight.bold))));}),
+    ]);
+  });
+}
+
+class FinanceMetric extends StatelessWidget {
+  const FinanceMetric({super.key,required this.title,required this.value,required this.icon});
+  final String title; final double value; final IconData icon;
+  @override
+  Widget build(BuildContext context)=>SizedBox(width:(MediaQuery.sizeOf(context).width-42)/2,
+    child:Card(elevation:0,child:Padding(padding:const EdgeInsets.all(14),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Icon(icon,color:const Color(0xFF4F7CFF)),const SizedBox(height:8),Text(title),
+        Text(value.toStringAsFixed(0),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
+      ]))));
+}
+
+class ErrorPanel extends StatelessWidget {
+  const ErrorPanel({super.key,required this.title,required this.error,required this.onRetry});
+  final String title,error; final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context)=>Center(child:Padding(padding:const EdgeInsets.all(22),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const Icon(Icons.lock_outline,size:42,color:Color(0xFFB54708)),
+      Text(title,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
+      const SizedBox(height:8),Text(error,textAlign:TextAlign.center),
+      OutlinedButton.icon(onPressed:onRetry,icon:const Icon(Icons.refresh),label:const Text('إعادة المحاولة')),
+    ])));
+}
+
+class StaticAdminPage extends StatelessWidget {
+  const StaticAdminPage({super.key,required this.section,required this.role});
+  final AdminSection section; final String role;
+  @override
+  Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
+    Icon(section.icon,size:44,color:const Color(0xFF4F7CFF)),const SizedBox(height:12),
+    Text(section.title,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+    const Card(child:Padding(padding:EdgeInsets.all(16),child:Text(
+      'تُدار إعدادات التطبيق الحساسة من خلال الخادم. لا توجد إعدادات إضافية مفعّلة هنا حالياً.',textAlign:TextAlign.center))),
+    Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('حساب المشرف'),subtitle:Text('الدور الحالي: $role'))),
+  ]);
+}
+
+String _fieldLabel(String k) {
+  const labels={
+    'id':'المعرّف','user_id':'معرّف المستخدم','display_name':'اسم العرض','phone':'الهاتف',
+    'preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
+    'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث',
+    'status':'الحالة','title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة',
+    'reward_points':'المكافأة بالنقاط','is_active':'نشط','available_points':'النقاط المتاحة',
+    'reserved_points':'النقاط المحجوزة','points':'النقاط','transaction_type':'نوع المعاملة',
+    'description':'الوصف','operator':'شركة الاتصالات','phone_number':'رقم الهاتف',
+    'amount_mad':'المبلغ بالدرهم','points_reserved':'النقاط المحجوزة','admin_note':'ملاحظة المشرف',
+    'processed_at':'تاريخ المعالجة','inviter_id':'صاحب الإحالة','invitee_id':'المستخدم المحال',
+    'subject':'الموضوع','message':'الرسالة','admin_reply':'رد الدعم','role':'الصلاحية',
+    'offer_name':'اسم العرض','offer_id':'معرّف العرض','transaction_id':'معرّف المعاملة',
+    'currency_amount':'قيمة العرض','currency_name':'العملة','payout_usd':'العائد بالدولار',
+    'processing_status':'حالة المعالجة','goal_id':'معرّف الهدف','click_id':'معرّف النقرة',
+    'reward':'المكافأة','country':'الدولة','actor_user_id':'منفذ العملية','actor_role':'دور المنفذ',
+    'action':'العملية','target_type':'نوع العنصر','target_id':'معرّف العنصر','details':'تفاصيل',
+    'read_at':'تاريخ القراءة',
   };
-  return labels[key] ?? key;
+  return labels[k]??k;
 }
