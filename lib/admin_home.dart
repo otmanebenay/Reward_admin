@@ -37,6 +37,7 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int index = 0;
+  int refreshVersion = 0;
   @override
   Widget build(BuildContext context) {
     final sections = widget.role == 'support'
@@ -50,7 +51,7 @@ class _AdminHomeState extends State<AdminHome> {
         foregroundColor: Colors.white,
         title: Text(section.title),
         actions: [
-          IconButton(onPressed: () => setState(() {}), icon: const Icon(Icons.refresh), tooltip: 'تحديث'),
+          IconButton(onPressed: () => setState(() => refreshVersion++), icon: const Icon(Icons.refresh), tooltip: 'تحديث'),
           IconButton(onPressed: () async {
             await Supabase.instance.client.auth.signOut();
             if (!context.mounted) return;
@@ -76,7 +77,7 @@ class _AdminHomeState extends State<AdminHome> {
         ? (index == 0 && widget.role != 'support'
             ? const OverviewPage()
             : StaticAdminPage(section: section, role: widget.role))
-        : DataAdminPage(key: ValueKey(section.title), section: section),
+        : DataAdminPage(key: ValueKey('${section.title}-$refreshVersion'), section: section),
       bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
         onDestinationSelected: (i) => setState(() => index = i),
