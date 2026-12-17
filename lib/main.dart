@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+const _supabaseUrl = String.fromEnvironment(
+  'SUPABASE_URL',
+  defaultValue: 'https://bfehvjgegfomcosspueo.supabase.co',
+);
+const _supabaseKey = String.fromEnvironment(
+  'SUPABASE_PUBLISHABLE_KEY',
+  defaultValue: 'sb_publishable_hjhicr61SMBvqKfVaB4oFg_i70pmsKS',
+);
 const _brand = Color(0xFF17243A);
 const _accent = Color(0xFF4F7CFF);
 
@@ -10,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final configured = _supabaseUrl.isNotEmpty && _supabaseKey.isNotEmpty;
   if (configured) {
-    await Supabase.initialize(url: _supabaseUrl, anonKey: _supabaseKey);
+    await Supabase.initialize(url: _supabaseUrl, publishableKey: _supabaseKey);
   }
   runApp(RewardAdminApp(configured: configured));
 }
