@@ -117,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _password.text,
       );
       if (response.user == null) {
-        throw const AuthException('تعذر التحقق من بيانات الدخول.');
+        throw AuthException('تعذر التحقق من بيانات الدخول.');
       }
 
       // لا تفتح اللوحة إلا بعد أن يعيد الخادم دوراً إدارياً موثوقاً.
@@ -127,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final role = rawRole?.toString();
       const allowedRoles = {'owner', 'admin', 'finance', 'support', 'viewer'};
       if (role == null || !allowedRoles.contains(role)) {
-        throw const AuthException('هذا الحساب لا يملك صلاحية دخول لوحة الإدارة.');
+        throw AuthException('هذا الحساب لا يملك صلاحية دخول لوحة الإدارة.');
       }
       if (!mounted) return;
       widget.onAuthorized(role);
