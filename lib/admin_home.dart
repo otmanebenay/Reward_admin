@@ -614,7 +614,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
         final r = rows[i]; final id = r['user_id'].toString();
         return Card(margin: const EdgeInsets.symmetric(horizontal:12,vertical:5),
           child: ListTile(leading: const Icon(Icons.verified_user_outlined),
-            title: Text(r['role'].toString()), subtitle: SelectableText(id),
+            title: Text(_roleLabel(r['role']?.toString())), subtitle: SelectableText(id),
             trailing: r['role'] == 'owner' ? const Chip(label: Text('المالك'))
               : IconButton(icon: const Icon(Icons.person_remove_outlined), onPressed: () => remove(id))));
       });
@@ -627,29 +627,244 @@ class AuditLogsPage extends StatefulWidget {
   @override
   State<AuditLogsPage> createState() => _AuditLogsPageState();
 }
+
 class _AuditLogsPageState extends State<AuditLogsPage> {
-  late Future<List<Map<String,dynamic>>> future;
+  late Future<List<Map<String, dynamic>>> future;
+
   @override
-  void initState() { super.initState(); load(); }
-  void load() {
-    future = Supabase.instance.client.rpc('admin_list_audit_logs',params:{'p_limit':300})
-      .then((v) => List<Map<String,dynamic>>.from(v as List));
+  void initState() {
+    super.initState();
+    load();
   }
+
+  void load() {
+    future = Supabase.instance.client
+        .rpc('admin_list_audit_logs', params: {'p_limit': 300})
+        .then((v) => List<Map<String, dynamic>>.from(v as List));
+  }
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,s) {
-    if (s.connectionState == ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
-    if (s.hasError) return ErrorPanel(title:'تعذر تحميل سجل التدقيق',error:s.error.toString(),onRetry:()=>setState(load));
-    final rows=s.data??[];
-    if (rows.isEmpty) return const Center(child:Text('لا توجد أحداث إدارية مسجلة حتى الآن.'));
-    return RefreshIndicator(onRefresh:() async=>setState(load),child:ListView.builder(itemCount:rows.length,itemBuilder:(context,i){
-      final r=rows[i];
-      return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:5),child:ListTile(
-        leading:const Icon(Icons.history),title:Text(r['action']?.toString()??''),
-        subtitle:Text('${r['actor_role']} • ${r['target_type']} • ${r['created_at']}'),
-        onTap:()=>showModalBottomSheet(context:context,builder:(_)=>SafeArea(child:Padding(
-          padding:const EdgeInsets.all(16),child:SelectableText(r.toString()))))));
-    }));
-  });
+  Widget build(BuildContext context) =>
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return ErrorPanel(
+              title: 'تعذر تحميل سجل التدقيق',
+              error: snapshot.error.toString(),
+              onRetry: () => setState(load),
+            );
+          }
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) {
+            return const Center(
+              child: Text('لا توجد عمليات إدارية مسجلة حتى الآن.'),
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => setState(load),
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              itemCount: rows.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 2),
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                final action = _auditActionLabel(row['action']?.toString());
+                final target = _auditTargetLabel(row['target_type']?.toString());
+                final role = _roleLabel(row['actor_role']?.toString());
+                final date = _formatAdminDate(row['created_at']);
+                return Card(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    leading: CircleAvatar(
+                      backgroundColor: const Color(0xFFEAF0FF),
+                      foregroundColor: const Color(0xFF315CCF),
+                      child: Icon(_auditIcon(row['action']?.toString())),
+                    ),
+                    title: Text(action, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 7,
+                        runSpacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _AuditTag(text: role),
+                          _AuditTag(text: target),
+                          if (date.isNotEmpty)
+                            Text(date, style: const TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_left),
+                    onTap: () => _showAuditDetails(context, row),
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      );
+}
+
+class _AuditTag extends StatelessWidget {
+  const _AuditTag({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0F3F8),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(text, style: const TextStyle(fontSize: 12)),
+      );
+}
+
+void _showAuditDetails(BuildContext context, Map<String, dynamic> row) {
+  final details = row['details'];
+  final detailMap = details is Map
+      ? Map<String, dynamic>.from(details)
+      : <String, dynamic>{};
+  final createdAt = _formatAdminDate(row['created_at']);
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        builder: (context, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          children: [
+            Text(
+              _auditActionLabel(row['action']?.toString()),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 14),
+            _auditDetailRow('منفذ العملية', _roleLabel(row['actor_role']?.toString())),
+            _auditDetailRow('نوع العنصر', _auditTargetLabel(row['target_type']?.toString())),
+            if (createdAt.isNotEmpty) _auditDetailRow('التاريخ والوقت', createdAt),
+            if (row['actor_user_id'] != null)
+              _auditDetailRow('معرّف المشرف', row['actor_user_id'].toString(), selectable: true),
+            if (row['target_id'] != null)
+              _auditDetailRow('معرّف العنصر', row['target_id'].toString(), selectable: true),
+            if (detailMap.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('تفاصيل العملية',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 6),
+              ...detailMap.entries.map((entry) => _auditDetailRow(
+                    _fieldLabel(entry.key),
+                    _auditValueLabel(entry.key, entry.value),
+                    selectable: entry.key.toLowerCase().contains('id'),
+                  )),
+            ] else if (details != null) ...[
+              const SizedBox(height: 12),
+              _auditDetailRow('التفاصيل', details.toString(), selectable: true),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _auditDetailRow(String label, String value, {bool selectable = false}) =>
+    Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(color: Color(0xFF68758A), fontSize: 12)),
+          const SizedBox(height: 3),
+          selectable
+              ? SelectableText(value, style: const TextStyle(fontSize: 14))
+              : Text(value, style: const TextStyle(fontSize: 15)),
+          const Divider(height: 14),
+        ],
+      ),
+    );
+
+String _auditActionLabel(String? action) {
+  const labels = {
+    'topup.process': 'معالجة طلب شحن',
+    'task.create': 'إنشاء مهمة',
+    'task.update': 'تعديل مهمة',
+    'task.review': 'مراجعة إنجاز مهمة',
+    'notification.create': 'إنشاء إشعار',
+    'support.reply': 'الرد على طلب دعم',
+    'staff.role.set': 'تعديل صلاحية مشرف',
+    'staff.role.remove': 'إزالة صلاحية مشرف',
+  };
+  if (action == null || action.isEmpty) return 'عملية إدارية';
+  return labels[action] ?? action.replaceAll('.', ' • ');
+}
+
+String _auditTargetLabel(String? target) {
+  const labels = {
+    'topup_request': 'طلب شحن',
+    'task': 'مهمة',
+    'task_completion': 'إنجاز مهمة',
+    'notification': 'إشعار',
+    'support_ticket': 'طلب دعم',
+    'admin_role': 'صلاحية مشرف',
+    'user': 'مستخدم',
+  };
+  if (target == null || target.isEmpty) return 'عنصر غير محدد';
+  return labels[target] ?? target;
+}
+
+String _roleLabel(String? role) {
+  const labels = {
+    'owner': 'المالك',
+    'admin': 'مشرف إداري',
+    'finance': 'المالية',
+    'support': 'الدعم',
+  };
+  if (role == null || role.isEmpty) return 'غير محدد';
+  return labels[role] ?? role;
+}
+
+IconData _auditIcon(String? action) {
+  if (action == null) return Icons.history;
+  if (action.startsWith('topup')) return Icons.payments_outlined;
+  if (action.startsWith('task')) return Icons.task_alt_outlined;
+  if (action.startsWith('notification')) return Icons.notifications_outlined;
+  if (action.startsWith('staff')) return Icons.admin_panel_settings_outlined;
+  return Icons.history;
+}
+
+String _auditValueLabel(String key, dynamic value) {
+  if (value == null) return '—';
+  if (key == 'task_type') {
+    const types = {
+      'daily': 'يومية',
+      'video': 'فيديو',
+      'survey': 'استبيان',
+      'offer': 'عرض',
+      'challenge': 'تحدٍ',
+    };
+    return types[value.toString()] ?? value.toString();
+  }
+  if (value is bool) return value ? 'نعم' : 'لا';
+  return value.toString();
+}
+
+String _formatAdminDate(dynamic value) {
+  if (value == null) return '';
+  final date = DateTime.tryParse(value.toString())?.toLocal();
+  if (date == null) return value.toString();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return date.year.toString() + '/' + two(date.month) + '/' + two(date.day) +
+      '  ' + two(date.hour) + ':' + two(date.minute);
 }
 
 class FinanceReportPage extends StatelessWidget {
