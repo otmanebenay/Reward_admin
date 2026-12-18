@@ -11,6 +11,7 @@ const adminSections = <AdminSection>[
   AdminSection('طلبات الشحن', Icons.payments_outlined, 'topup_requests'),
   AdminSection('الإحالات', Icons.group_add_outlined, 'referrals'),
   AdminSection('الدعم', Icons.support_agent_outlined, null),
+  AdminSection('متجر النقاط', Icons.storefront_outlined, null),
   AdminSection('إشعارات التطبيق', Icons.notifications_outlined, null),
   AdminSection('Offerwall', Icons.campaign_outlined, null),
   AdminSection('TPlayAd', Icons.ads_click_outlined, null),
@@ -42,7 +43,7 @@ class _AdminHomeState extends State<AdminHome> {
     if (widget.role == 'support') return [adminSections[0], adminSections[8]];
     if (widget.role == 'finance') {
       return adminSections.where((s) => !{
-        'الدعم','إشعارات التطبيق','المشرفون والصلاحيات','الإعدادات'
+        'الدعم','متجر النقاط','إشعارات التطبيق','المشرفون والصلاحيات','الإعدادات'
       }.contains(s.title)).toList();
     }
     return adminSections;
@@ -56,6 +57,7 @@ class _AdminHomeState extends State<AdminHome> {
             ? const Center(child: Text('مرحباً بك في وحدة دعم Reward.'))
             : const OverviewPage();
       case 'الدعم': return SupportTicketsPage(key: key);
+      case 'متجر النقاط': return RewardCatalogAdminPage(key: key);
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
       case 'Offerwall': return ProviderEventsPage(key: key, provider: 'offerwall');
       case 'TPlayAd': return ProviderEventsPage(key: key, provider: 'tplayad');
@@ -620,6 +622,183 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
       });
     })),
   ]);
+}
+
+
+class RewardCatalogAdminPage extends StatefulWidget {
+  const RewardCatalogAdminPage({super.key});
+  @override
+  State<RewardCatalogAdminPage> createState() => _RewardCatalogAdminPageState();
+}
+
+class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
+  int version = 0;
+  bool busy = false;
+
+  Future<List<Map<String,dynamic>>> loadCatalog() async {
+    final rows = await Supabase.instance.client.from('reward_catalog')
+      .select('*').order('created_at', ascending: false).limit(200);
+    return List<Map<String,dynamic>>.from(rows);
+  }
+
+  Future<List<Map<String,dynamic>>> loadRedemptions() async {
+    final rows = await Supabase.instance.client.rpc('admin_list_reward_redemptions');
+    return List<Map<String,dynamic>>.from(rows as List);
+  }
+
+  void toast(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> editReward([Map<String,dynamic>? item]) async {
+    final title = TextEditingController(text: item?['title_ar']?.toString() ?? '');
+    final description = TextEditingController(text: item?['description_ar']?.toString() ?? '');
+    final points = TextEditingController(text: item?['points_cost']?.toString() ?? '500');
+    final stock = TextEditingController(text: item?['stock_quantity']?.toString() ?? '');
+    bool active = item?['is_active'] == true;
+    final ok = await showDialog<bool>(context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: Text(item == null ? 'إضافة مكافأة' : 'تعديل المكافأة'),
+        content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: title, maxLength: 100,
+              decoration: const InputDecoration(labelText: 'اسم المكافأة بالعربية')),
+            TextField(controller: description, maxLines: 3, maxLength: 1000,
+              decoration: const InputDecoration(labelText: 'وصف المكافأة')),
+            TextField(controller: points, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'التكلفة بالنقاط')),
+            TextField(controller: stock, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'الكمية (اتركها فارغة لمخزون غير محدود)')),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
+              title: const Text('نشر المكافأة للمستخدمين'),
+              onChanged: (v) => setDialog(() => active = v)),
+          ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('حفظ')),
+        ],
+      )));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_upsert_reward_catalog', params: {
+          'p_id': item?['id'],
+          'p_title_ar': title.text.trim(),
+          'p_description_ar': description.text.trim(),
+          'p_points_cost': int.parse(points.text.trim()),
+          'p_stock_quantity': stock.text.trim().isEmpty ? null : int.parse(stock.text.trim()),
+          'p_image_url': null,
+          'p_is_active': active,
+        });
+        toast('تم حفظ المكافأة.');
+        setState(() => version++);
+      } catch (e) { toast('تعذر حفظ المكافأة: $e'); }
+    }
+    title.dispose(); description.dispose(); points.dispose(); stock.dispose();
+  }
+
+  Future<void> process(Map<String,dynamic> row, String action) async {
+    final note = TextEditingController();
+    final label = action == 'approve' ? 'الموافقة على الطلب' :
+      action == 'fulfill' ? 'تأكيد تسليم المكافأة' : 'رفض الطلب وإرجاع النقاط';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(label),
+      content: TextField(controller: note, maxLines: 3,
+        decoration: const InputDecoration(labelText: 'ملاحظة للمستخدم (اختيارية)')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('تأكيد')),
+      ]));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_process_reward_redemption', params: {
+          'p_redemption_id': row['id'], 'p_action': action,
+          'p_admin_note': note.text.trim().isEmpty ? null : note.text.trim(),
+        });
+        toast(action == 'reject' ? 'تم رفض الطلب وإرجاع النقاط للمستخدم.' : 'تم تحديث حالة طلب الاستبدال.');
+        setState(() => version++);
+      } catch (e) { toast('تعذر تحديث الطلب: $e'); }
+    }
+    note.dispose();
+  }
+
+  String statusLabel(String? s) {
+    switch (s) {
+      case 'pending': return 'قيد المراجعة';
+      case 'approved': return 'تمت الموافقة';
+      case 'rejected': return 'مرفوض';
+      case 'fulfilled': return 'تم التسليم';
+      default: return s ?? 'غير محدد';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<dynamic>>(
+    key: ValueKey(version),
+    future: Future.wait([loadCatalog(), loadRedemptions()]),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return ErrorPanel(title: 'تعذر تحميل متجر النقاط',
+          error: snapshot.error.toString(), onRetry: () => setState(() => version++));
+      }
+      final catalog = snapshot.data![0] as List<Map<String,dynamic>>;
+      final redemptions = snapshot.data![1] as List<Map<String,dynamic>>;
+      return ListView(padding: const EdgeInsets.all(14), children: [
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: busy ? null : () => editReward(),
+          icon: const Icon(Icons.add), label: const Text('إضافة مكافأة جديدة'))),
+        const SizedBox(height: 12),
+        const Text('كتالوج المكافآت', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        if (catalog.isEmpty) const Card(child: Padding(
+          padding: EdgeInsets.all(16), child: Text('لم تتم إضافة مكافآت بعد. أضف مكافأة ثم فعّل نشرها.'))),
+        ...catalog.map((r) => Card(elevation: 0, child: ListTile(
+          leading: Icon(r['is_active'] == true ? Icons.card_giftcard : Icons.visibility_off_outlined),
+          title: Text(r['title_ar']?.toString() ?? 'مكافأة',
+            style: const TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(r['points_cost'].toString() + ' نقطة • ' +
+            (r['stock_quantity'] == null ? 'مخزون غير محدود' : 'المخزون: ' + r['stock_quantity'].toString()) +
+            ' • ' + (r['is_active'] == true ? 'منشورة' : 'غير منشورة')),
+          trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => editReward(r)),
+        ))),
+        const SizedBox(height: 18),
+        const Text('طلبات الاستبدال', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        if (redemptions.isEmpty) const Card(child: Padding(
+          padding: EdgeInsets.all(16), child: Text('لا توجد طلبات استبدال حالياً.'))),
+        ...redemptions.map((r) {
+          final status = r['status']?.toString() ?? 'pending';
+          final pending = status == 'pending';
+          final approved = status == 'approved';
+          return Card(elevation: 0, child: Padding(
+            padding: const EdgeInsets.all(12), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(r['reward_title']?.toString() ?? 'مكافأة',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text('البريد: ' + (r['user_email']?.toString() ?? 'غير متاح')),
+                Text('التكلفة: ' + r['points_spent'].toString() + ' نقطة'),
+                Text('الحالة: ' + statusLabel(status)),
+                if ((r['admin_note']?.toString() ?? '').isNotEmpty)
+                  Text('ملاحظة: ' + r['admin_note'].toString()),
+                if (pending || approved) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (pending) OutlinedButton(
+                      onPressed: () => process(r,'approve'), child: const Text('موافقة')),
+                    if (approved) FilledButton(
+                      onPressed: () => process(r,'fulfill'), child: const Text('تأكيد التسليم')),
+                    OutlinedButton(
+                      onPressed: () => process(r,'reject'), child: const Text('رفض وإرجاع النقاط')),
+                  ]),
+                ],
+              ],
+            ),
+          ));
+        }),
+      ]);
+    },
+  );
 }
 
 class AuditLogsPage extends StatefulWidget {
