@@ -311,7 +311,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
             final row = rows[i];
             final title = _rowTitle(row);
             final sub = row.entries.where((e) => !['id','payload'].contains(e.key) && e.value != null)
-              .take(4).map((e) => _fieldLabel(e.key)+': '+e.value.toString()).join(' • ');
+              .take(4).map((e) => _fieldLabel(e.key)+': '+_displayAdminValue(e.key, e.value)).join(' • ');
             Widget? trailing;
             if (widget.section.table == 'topup_requests' && ['pending','processing'].contains(row['status'])) {
               trailing = PopupMenuButton<bool>(onSelected: (v) => finishTopup(row,v), itemBuilder: (_) => const [
@@ -338,7 +338,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
                     Text(title, style: const TextStyle(fontWeight: FontWeight.bold,fontSize: 19)),
                     ...row.entries.where((e) => e.key != 'payload').map((e) => ListTile(
                       title: Text(_fieldLabel(e.key)),
-                      subtitle: SelectableText(e.value?.toString() ?? '—'))),
+                      subtitle: SelectableText(_displayAdminValue(e.key, e.value)))),
                   ]))),
             ));
           }));
@@ -350,7 +350,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
       'transaction_type','description','transaction_id','click_id','role','status','phone']) {
       if (row[k] != null && row[k].toString().isNotEmpty) return row[k].toString();
     }
-    return row['id']?.toString() ?? 'سجل';
+    return row['phone']?.toString() ?? row['referral_code']?.toString() ?? 'سجل';
   }
 }
 
@@ -933,6 +933,17 @@ class StaticAdminPage extends StatelessWidget {
       'تُدار إعدادات التطبيق الحساسة من خلال الخادم. لا توجد إعدادات إضافية مفعّلة هنا حالياً.',textAlign:TextAlign.center))),
     Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('حساب المشرف'),subtitle:Text('الدور الحالي: $role'))),
   ]);
+}
+
+
+String _displayAdminValue(String key, dynamic value) {
+  if (value == null) return '—';
+  if (key.endsWith('_at') || key == 'created_at' || key == 'updated_at') {
+    return _formatAdminDate(value);
+  }
+  if (key == 'role' || key == 'actor_role') return _roleLabel(value.toString());
+  if (value is bool) return value ? 'نعم' : 'لا';
+  return value.toString();
 }
 
 String _fieldLabel(String k) {
