@@ -15,6 +15,7 @@ const adminSections = <AdminSection>[
   AdminSection('إشعارات التطبيق', Icons.notifications_outlined, null),
   AdminSection('Offerwall', Icons.campaign_outlined, null),
   AdminSection('TPlayAd', Icons.ads_click_outlined, null),
+  AdminSection('التحكم ببطاقات العروض', Icons.visibility_outlined, null),
   AdminSection('المشرفون والصلاحيات', Icons.admin_panel_settings_outlined, null),
   AdminSection('المالية والتقارير', Icons.query_stats_outlined, 'wallet_transactions'),
   AdminSection('سجل التدقيق', Icons.history_outlined, null),
@@ -43,7 +44,7 @@ class _AdminHomeState extends State<AdminHome> {
     if (widget.role == 'support') return [adminSections[0], adminSections[8]];
     if (widget.role == 'finance') {
       return adminSections.where((s) => !{
-        'الدعم','متجر النقاط','إشعارات التطبيق','المشرفون والصلاحيات','الإعدادات'
+        'الدعم','متجر النقاط','إشعارات التطبيق','التحكم ببطاقات العروض','المشرفون والصلاحيات','الإعدادات'
       }.contains(s.title)).toList();
     }
     return adminSections;
@@ -61,6 +62,7 @@ class _AdminHomeState extends State<AdminHome> {
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
       case 'Offerwall': return ProviderEventsPage(key: key, provider: 'offerwall');
       case 'TPlayAd': return ProviderEventsPage(key: key, provider: 'tplayad');
+      case 'التحكم ببطاقات العروض': return OfferProviderSettingsPage(key: key, role: widget.role);
       case 'المشرفون والصلاحيات': return StaffRolesPage(key: key);
       case 'سجل التدقيق': return AuditLogsPage(key: key);
       case 'المالية والتقارير': return FinanceReportPage(key: key);
@@ -1145,4 +1147,119 @@ String _fieldLabel(String k) {
     'read_at':'تاريخ القراءة',
   };
   return labels[k]??k;
+}
+
+
+class OfferProviderSettingsPage extends StatefulWidget {
+  const OfferProviderSettingsPage({super.key, required this.role});
+  final String role;
+
+  @override
+  State<OfferProviderSettingsPage> createState() => _OfferProviderSettingsPageState();
+}
+
+class _OfferProviderSettingsPageState extends State<OfferProviderSettingsPage> {
+  static const providers = <String, String>{
+    'offerwall': 'Offerwall',
+    'cpx_research': 'CPX Research',
+    'cpalead': 'CPAlead',
+    'tplayad': 'TPlayAd',
+  };
+  late Future<List<Map<String, dynamic>>> future;
+  final Set<String> saving = {};
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  void load() {
+    future = Supabase.instance.client
+        .from('offer_provider_settings')
+        .select('provider_key,title_ar,is_enabled,updated_at')
+        .order('provider_key')
+        .then((rows) => List<Map<String, dynamic>>.from(rows));
+  }
+
+  Future<void> updateProvider(String key, bool enabled) async {
+    if (saving.contains(key)) return;
+    setState(() => saving.add(key));
+    try {
+      await Supabase.instance.client.rpc('admin_update_offer_provider', params: {
+        'p_provider_key': key,
+        'p_is_enabled': enabled,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(enabled ? 'تم إظهار بطاقة $key.' : 'تم إخفاء بطاقة $key.'),
+      ));
+      setState(load);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حفظ الإعداد. تحقق من صلاحيات الحساب والاتصال.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving.remove(key));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!{'owner', 'admin'}.contains(widget.role)) {
+      return const Center(child: Text('لا تملك صلاحية تعديل بطاقات العروض.'));
+    }
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return ErrorPanel(
+            title: 'تعذر تحميل إعدادات بطاقات العروض',
+            error: snapshot.error.toString(),
+            onRetry: () => setState(load),
+          );
+        }
+        final rows = {for (final row in snapshot.data ?? <Map<String, dynamic>>[])
+          row['provider_key'].toString(): row};
+        return RefreshIndicator(
+          onRefresh: () async => setState(load),
+          child: ListView(
+            padding: const EdgeInsets.all(14),
+            children: [
+              const Card(child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'يمكنك إظهار البطاقة أو إخفاؤها من تطبيق Reward. يتغير العرض بعد تحديث صفحة المهام لدى المستخدم.',
+                ),
+              )),
+              ...providers.entries.map((entry) {
+                final row = rows[entry.key];
+                final enabled = row?['is_enabled'] == true;
+                final busy = saving.contains(entry.key);
+                return Card(
+                  child: SwitchListTile(
+                    value: enabled,
+                    onChanged: row == null || busy
+                        ? null
+                        : (value) => updateProvider(entry.key, value),
+                    secondary: busy
+                        ? const SizedBox(width: 22, height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Icon(enabled ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    title: Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(enabled ? 'ظاهرة للمستخدمين' : 'مخفية عن المستخدمين'),
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
