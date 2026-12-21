@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -40,6 +41,38 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   int index = 0;
   int refreshVersion = 0;
+  Timer? _heartbeatTimer;
+  Timer? _autoRefreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _sendPresenceHeartbeat();
+    _heartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) => _sendPresenceHeartbeat());
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted) setState(() => refreshVersion++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _heartbeatTimer?.cancel();
+    _autoRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _sendPresenceHeartbeat() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('admin_presence').upsert({
+        'user_id': user.id,
+        'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
+    } catch (_) {
+      // Presence is informational; do not interrupt admin workflows if unavailable.
+    }
+  }
   List<AdminSection> get sections {
     if (widget.role == 'support') return [adminSections[0], adminSections[8]];
     if (widget.role == 'finance') {
@@ -82,8 +115,6 @@ class _AdminHomeState extends State<AdminHome> {
         foregroundColor: Colors.white,
         title: Text(s.title),
         actions: [
-          IconButton(onPressed: () => setState(() => refreshVersion++),
-              icon: const Icon(Icons.refresh), tooltip: 'تحديث'),
           IconButton(onPressed: () async {
             await Supabase.instance.client.auth.signOut();
             if (context.mounted) widget.onLogout();
