@@ -351,6 +351,15 @@ class _DataAdminPageState extends State<DataAdminPage> {
     String taskType = row?['task_type']?.toString() ?? 'challenge';
     String proof = config['proof_method']?.toString() ?? 'admin_review';
     String recurrence = config['recurrence']?.toString() ?? 'once';
+    String conditionLogic = config['condition_logic']?.toString() ?? 'all';
+    final extraConditions = <Map<String, dynamic>>[
+      for (final item in (config['conditions'] is List ? config['conditions'] as List : const []).skip(1))
+        if (item is Map) {
+          'type': item['type']?.toString() ?? 'tasks',
+          'value': TextEditingController(text: item['value']?.toString() ?? '1'),
+          'friends': TextEditingController(text: item['friend_count']?.toString() ?? '1'),
+        },
+    ];
     bool active = row?['is_active'] == true;
     DateTime? startsAt = DateTime.tryParse(row?['starts_at']?.toString() ?? '')?.toLocal();
     DateTime? endsAt = DateTime.tryParse(row?['ends_at']?.toString() ?? '')?.toLocal();
@@ -412,6 +421,79 @@ class _DataAdminPageState extends State<DataAdminPage> {
                       ],
                       onChanged: (v) => setDialog(() => condition = v ?? 'tasks'),
                     ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      value: conditionLogic,
+                      decoration: const InputDecoration(labelText: 'طريقة تجميع الشروط'),
+                      items: const [
+                        DropdownMenuItem(value: 'all', child: Text('جميع الشروط (AND)')),
+                        DropdownMenuItem(value: 'any', child: Text('أحد الشروط (OR)')),
+                      ],
+                      onChanged: (v) => setDialog(() => conditionLogic = v ?? 'all'),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () => setDialog(() => extraConditions.add({
+                          'type': 'tasks',
+                          'value': TextEditingController(text: '1'),
+                          'friends': TextEditingController(text: '1'),
+                        })),
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: const Text('إضافة شرط إضافي'),
+                      ),
+                    ),
+                    if (extraConditions.isNotEmpty) ...[
+                      const Text('الشروط الإضافية', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ...List.generate(extraConditions.length, (i) {
+                        final item = extraConditions[i];
+                        return Card(
+                          margin: const EdgeInsets.only(top: 8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(children: [
+                              Row(children: [
+                                Expanded(child: DropdownButtonFormField<String>(
+                                  value: item['type'] as String,
+                                  decoration: const InputDecoration(labelText: 'نوع الشرط'),
+                                  items: const [
+                                    DropdownMenuItem(value: 'tasks', child: Text('إكمال عدد من المهام')),
+                                    DropdownMenuItem(value: 'referrals', child: Text('إحالة أصدقاء مؤهلين')),
+                                    DropdownMenuItem(value: 'friend_tasks', child: Text('إنجازات الأصدقاء')),
+                                    DropdownMenuItem(value: 'daily', child: Text('إنجاز يومي أو أسبوعي')),
+                                    DropdownMenuItem(value: 'points', child: Text('جمع عدد من النقاط')),
+                                    DropdownMenuItem(value: 'login_streak', child: Text('دخول متتالٍ')),
+                                    DropdownMenuItem(value: 'manual', child: Text('إثبات يدوي')),
+                                  ],
+                                  onChanged: (v) => setDialog(() => item['type'] = v ?? 'tasks'),
+                                )),
+                                IconButton(
+                                  tooltip: 'حذف الشرط',
+                                  onPressed: () => setDialog(() {
+                                    (item['value'] as TextEditingController).dispose();
+                                    (item['friends'] as TextEditingController).dispose();
+                                    extraConditions.removeAt(i);
+                                  }),
+                                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                ),
+                              ]),
+                              TextField(
+                                controller: item['value'] as TextEditingController,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(labelText: 'العدد أو القيمة المطلوبة'),
+                              ),
+                              if (item['type'] == 'friend_tasks')
+                                TextField(
+                                  controller: item['friends'] as TextEditingController,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(labelText: 'عدد الأصدقاء المطلوب'),
+                                ),
+                            ]),
+                          ),
+                        );
+                      }),
+                    ],
                     const SizedBox(height: 8),
                     if (condition == 'tasks' || condition == 'friend_tasks' || condition == 'daily')
                       TextField(
@@ -543,6 +625,22 @@ class _DataAdminPageState extends State<DataAdminPage> {
         }
         final taskConfig = <String, dynamic>{
           'condition_type': condition,
+          'condition_logic': conditionLogic,
+          'conditions': [
+            {
+              'type': condition,
+              'value': int.tryParse(threshold.text.trim()) ?? 0,
+              'friend_count': int.tryParse(friendCount.text.trim()) ?? 0,
+              'recurrence': recurrence,
+              'proof_method': proof,
+              'proof_instructions': proofInstructions.text.trim(),
+            },
+            ...extraConditions.map((item) => {
+              'type': item['type'],
+              'value': int.tryParse((item['value'] as TextEditingController).text.trim()) ?? 0,
+              'friend_count': int.tryParse((item['friends'] as TextEditingController).text.trim()) ?? 0,
+            }),
+          ],
           'threshold': int.tryParse(threshold.text.trim()) ?? 0,
           'friend_count': int.tryParse(friendCount.text.trim()) ?? 0,
           'proof_method': proof,
@@ -575,6 +673,10 @@ class _DataAdminPageState extends State<DataAdminPage> {
     ar.dispose(); fr.dispose(); dar.dispose(); dfr.dispose(); points.dispose();
     limit.dispose(); maxParticipants.dispose(); threshold.dispose(); friendCount.dispose();
     proofInstructions.dispose(); tiers.dispose();
+    for (final item in extraConditions) {
+      (item['value'] as TextEditingController).dispose();
+      (item['friends'] as TextEditingController).dispose();
+    }
   }
 
   Future<void> review(Map<String,dynamic> row, String status) async {
