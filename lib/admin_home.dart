@@ -1756,9 +1756,7 @@ class RiskCenterPage extends StatelessWidget {
         final data = snapshot.data ?? {};
         final items = List<Map<String, dynamic>>.from(data['items'] as List? ?? const []);
         final total = data['total'] ?? items.length;
-        return RefreshIndicator(
-          onRefresh: () async { await _load(); },
-          child: ListView(
+        return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Container(
@@ -1842,8 +1840,7 @@ class RiskCenterPage extends StatelessWidget {
               const Text('قد تكون بعض الإشارات نشاطًا مشروعًا. راجع تفاصيل الحساب وسجل عملياته قبل اتخاذ أي إجراء.',
                 style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
             ],
-          ),
-        );
+          );
       },
     );
   }
