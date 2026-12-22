@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const adminSections = <AdminSection>[
   AdminSection('نظرة عامة', Icons.dashboard_outlined, null),
   AdminSection('المستخدمون', Icons.people_outline, 'profiles'),
+  AdminSection('مركز المخاطر', Icons.shield_outlined, null),
   AdminSection('المهام والعروض', Icons.task_alt_outlined, 'tasks'),
   AdminSection('إنجازات المهام', Icons.fact_check_outlined, 'task_completions'),
   AdminSection('المحافظ', Icons.account_balance_wallet_outlined, 'wallets'),
@@ -74,10 +75,10 @@ class _AdminHomeState extends State<AdminHome> {
     }
   }
   List<AdminSection> get sections {
-    if (widget.role == 'support') return [adminSections[0], adminSections[8]];
+    if (widget.role == 'support') return [adminSections[0], adminSections[9]];
     if (widget.role == 'finance') {
       return adminSections.where((s) => !{
-        'الدعم','متجر النقاط','إشعارات التطبيق','التحكم ببطاقات العروض','المشرفون والصلاحيات','الإعدادات'
+        'الدعم','متجر النقاط','إشعارات التطبيق','التحكم ببطاقات العروض','المشرفون والصلاحيات','الإعدادات','مركز المخاطر'
       }.contains(s.title)).toList();
     }
     return adminSections;
@@ -88,6 +89,7 @@ class _AdminHomeState extends State<AdminHome> {
     switch (s.title) {
       case 'نظرة عامة': return const SizedBox.shrink();
       case 'الدعم': return SupportTicketsPage(key: key);
+      case 'مركز المخاطر': return RiskCenterPage(key: key);
       case 'متجر النقاط': return RewardCatalogAdminPage(key: key);
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
       case 'Offerwall': return ProviderEventsPage(key: key, provider: 'offerwall');
@@ -1712,6 +1714,133 @@ class _OfferProviderSettingsPageState extends State<OfferProviderSettingsPage> {
                   ),
                 );
               }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+class RiskCenterPage extends StatelessWidget {
+  const RiskCenterPage({super.key});
+
+  Future<Map<String, dynamic>> _load() async {
+    final value = await Supabase.instance.client.rpc('admin_risk_signals');
+    return Map<String, dynamic>.from(value as Map);
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return 'وقت غير متاح';
+    final local = date.toLocal();
+    return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}  ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _load(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('تعذر تحميل مؤشرات المخاطر. تأكد من صلاحية owner أو admin.\n${snapshot.error}',
+              textAlign: TextAlign.center),
+          ));
+        }
+        final data = snapshot.data ?? {};
+        final items = List<Map<String, dynamic>>.from(data['items'] as List? ?? const []);
+        final total = data['total'] ?? items.length;
+        return RefreshIndicator(
+          onRefresh: () async { await _load(); },
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF17243A), Color(0xFF304B70)],
+                    begin: Alignment.topRight, end: Alignment.bottomLeft),
+                  borderRadius: BorderRadius.circular(20)),
+                child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.shield_moon_outlined, color: Color(0xFFE7C77A), size: 30),
+                  SizedBox(height: 10),
+                  Text('مركز مراقبة وحماية Reward',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  SizedBox(height: 6),
+                  Text('مؤشرات تستحق المراجعة البشرية؛ لا يتم حظر أي مستخدم تلقائيًا.',
+                    style: TextStyle(color: Colors.white70, height: 1.5)),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                elevation: 0,
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFFFF1D8),
+                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFB87916))),
+                  title: const Text('إشارات تحتاج إلى مراجعة'),
+                  subtitle: const Text('آخر 7 أيام • آخر 100 إشارة'),
+                  trailing: Text('$total',
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                const Card(elevation: 0, child: Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Column(children: [
+                    Icon(Icons.verified_user_outlined, size: 38, color: Color(0xFF16856A)),
+                    SizedBox(height: 8),
+                    Text('لا توجد إشارات مطابقة حاليًا',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                    SizedBox(height: 4),
+                    Text('هذا لا يثبت خلو جميع الحسابات من المخاطر.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.black54)),
+                  ]),
+                ))
+              else
+                ...items.map((item) {
+                  final userId = item['user_id']?.toString() ?? 'غير معروف';
+                  final shortId = userId.length > 12 ? userId.substring(0, 8) : userId;
+                  final status = item['processing_status']?.toString() ?? 'غير محدد';
+                  final points = item['points']?.toString() ?? '—';
+                  return Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const Icon(Icons.flag_outlined, color: Color(0xFFB87916)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(item['reason']?.toString() ?? 'إشارة للمراجعة',
+                            style: const TextStyle(fontWeight: FontWeight.bold))),
+                          Text(item['provider']?.toString() ?? '',
+                            style: const TextStyle(color: Color(0xFF52627A), fontSize: 12)),
+                        ]),
+                        const SizedBox(height: 9),
+                        Text('المستخدم: $shortId'),
+                        Text('الحالة: $status  •  النقاط: $points'),
+                        Text('الوقت: ${_date(item['created_at'])}',
+                          style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                        if (item['recent_count'] != null)
+                          Text('عدد العمليات في النافذة الزمنية: ${item['recent_count']}',
+                            style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                      ]),
+                    ),
+                  );
+                }),
+              const SizedBox(height: 10),
+              const Text('قد تكون بعض الإشارات نشاطًا مشروعًا. راجع تفاصيل الحساب وسجل عملياته قبل اتخاذ أي إجراء.',
+                style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
             ],
           ),
         );
