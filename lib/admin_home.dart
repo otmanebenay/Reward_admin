@@ -321,7 +321,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
       final order = table == 'wallets' ? 'updated_at'
           : table == 'task_completions' ? 'completed_at' : 'created_at';
       final cols = table == 'profiles'
-          ? 'id,username,public_id,display_name,first_name,last_name,phone,preferred_language,referral_code,created_at' : '*';
+          ? 'id,username,public_id,display_name,first_name,last_name,phone,city,postal_code,preferred_language,referral_code,created_at' : '*';
       future = Supabase.instance.client.from(table).select(cols)
         .order(order, ascending: false).limit(100)
         .then((v) => List<Map<String,dynamic>>.from(v));
@@ -615,6 +615,71 @@ class _DataAdminPageState extends State<DataAdminPage> {
     note.dispose();
   }
 
+  Future<void> editUser(Map<String,dynamic> row) async {
+    final first = TextEditingController(text: row['first_name']?.toString() ?? '');
+    final last = TextEditingController(text: row['last_name']?.toString() ?? '');
+    final phone = TextEditingController(text: row['phone']?.toString() ?? '');
+    final city = TextEditingController(text: row['city']?.toString() ?? '');
+    final postal = TextEditingController(text: row['postal_code']?.toString() ?? '');
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('تعديل بيانات المستخدم'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: first, decoration: const InputDecoration(labelText: 'الاسم الشخصي')),
+          TextField(controller: last, decoration: const InputDecoration(labelText: 'النسب')),
+          TextField(controller: phone, keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'رقم الهاتف')),
+          TextField(controller: city, decoration: const InputDecoration(labelText: 'المدينة')),
+          TextField(controller: postal, decoration: const InputDecoration(labelText: 'الرمز البريدي')),
+        ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('حفظ التعديلات')),
+      ]));
+    if (ok == true) {
+      try {
+        await Supabase.instance.client.rpc('admin_update_user_profile', params: {
+          'p_user_id': row['id'],
+          'p_first_name': first.text.trim(),
+          'p_last_name': last.text.trim(),
+          'p_phone': phone.text.trim(),
+          'p_city': city.text.trim(),
+          'p_postal_code': postal.text.trim(),
+        });
+        toast('تم تحديث بيانات المستخدم وتسجيل الإجراء.');
+        setState(load);
+      } catch (e) { toast('تعذر تعديل المستخدم: $e'); }
+    }
+    first.dispose(); last.dispose(); phone.dispose(); city.dispose(); postal.dispose();
+  }
+
+  Future<void> adjustUserWallet(Map<String,dynamic> row) async {
+    final points = TextEditingController();
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('تعديل رصيد النقاط'),
+      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: points, keyboardType: const TextInputType.numberWithOptions(signed: true),
+          decoration: const InputDecoration(labelText: 'عدد النقاط (+ إضافة، - خصم)')),
+        TextField(controller: reason, maxLines: 3, maxLength: 500,
+          decoration: const InputDecoration(labelText: 'سبب التعديل (إلزامي)')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('تأكيد التعديل')),
+      ]));
+    if (ok == true) {
+      try {
+        final amount = int.parse(points.text.trim());
+        await Supabase.instance.client.rpc('admin_adjust_user_wallet', params: {
+          'p_user_id': row['id'], 'p_points': amount, 'p_reason': reason.text.trim(),
+        });
+        toast('تم تعديل النقاط وتسجيل المعاملة في سجل التدقيق.');
+      } catch (e) { toast('تعذر تعديل النقاط: $e'); }
+    }
+    points.dispose(); reason.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => Column(children: [
     if (widget.section.table == 'tasks' && {'owner','admin'}.contains(widget.role))
@@ -653,14 +718,27 @@ class _DataAdminPageState extends State<DataAdminPage> {
                 PopupMenuItem(value: 'approved', child: Text('اعتماد')),
                 PopupMenuItem(value: 'rejected', child: Text('رفض')),
               ]);
-            } else if (widget.section.table == 'profiles' && row['public_id'] != null) {
-              trailing = IconButton(
-                tooltip: 'نسخ المعرف العام',
-                icon: const Icon(Icons.copy_rounded, color: Color(0xFFC6A45A)),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: row['public_id'].toString()));
-                  toast('تم نسخ المعرف العام.');
+            } else if (widget.section.table == 'profiles') {
+              trailing = PopupMenuButton<String>(
+                tooltip: 'إجراءات المستخدم',
+                onSelected: (action) async {
+                  if (action == 'copy') {
+                    await Clipboard.setData(ClipboardData(text: row['public_id']?.toString() ?? ''));
+                    toast('تم نسخ المعرف العام.');
+                  } else if (action == 'edit') {
+                    await editUser(row);
+                  } else if (action == 'wallet') {
+                    await adjustUserWallet(row);
+                  }
                 },
+                itemBuilder: (_) => [
+                  if (row['public_id'] != null)
+                    const PopupMenuItem(value: 'copy', child: Text('نسخ المعرف العام')),
+                  if ({'owner','admin'}.contains(widget.role))
+                    const PopupMenuItem(value: 'edit', child: Text('تعديل البيانات')),
+                  if ({'owner','admin','finance'}.contains(widget.role))
+                    const PopupMenuItem(value: 'wallet', child: Text('إضافة أو خصم نقاط')),
+                ],
               );
             }
             return Card(elevation: 0, child: ListTile(
