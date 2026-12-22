@@ -86,10 +86,7 @@ class _AdminHomeState extends State<AdminHome> {
   Widget page(AdminSection s) {
     final key = ValueKey('${s.title}-${refreshVersion}');
     switch (s.title) {
-      case 'نظرة عامة':
-        return widget.role == 'support'
-            ? const Center(child: Text('مرحباً بك في وحدة دعم Reward.'))
-            : const OverviewPage();
+      case 'نظرة عامة': return const SizedBox.shrink();
       case 'الدعم': return SupportTicketsPage(key: key);
       case 'متجر النقاط': return RewardCatalogAdminPage(key: key);
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
