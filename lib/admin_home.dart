@@ -1060,7 +1060,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
 
   String statusLabel(String? s) {
     switch (s) {
-      case 'pending': return 'قيد المراجعة';
+      case 'pending': return 'قيد المراجعة — النقاط محجوزة';
       case 'approved': return 'تمت الموافقة';
       case 'rejected': return 'مرفوض';
       case 'fulfilled': return 'تم التسليم';
@@ -1125,8 +1125,8 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
                       onPressed: () => process(r,'approve'), child: const Text('موافقة')),
                     if (approved) FilledButton(
                       onPressed: () => process(r,'fulfill'), child: const Text('تأكيد التسليم')),
-                    OutlinedButton(
-                      onPressed: () => process(r,'reject'), child: const Text('رفض وإرجاع النقاط')),
+                    if (pending) OutlinedButton(
+                      onPressed: () => process(r,'reject'), child: const Text('رفض وإلغاء الحجز')),
                   ]),
                 ],
               ],
