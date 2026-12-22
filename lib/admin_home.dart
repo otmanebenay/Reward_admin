@@ -1304,6 +1304,52 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     title.dispose(); description.dispose(); points.dispose(); stock.dispose();
   }
 
+  Future<void> deleteReward(Map<String, dynamic> item) async {
+    final id = item['id'];
+    final name = item['title_ar']?.toString() ?? 'هذه المكافأة';
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف المكافأة'),
+        content: Text('هل تريد حذف "$name"؟ إذا كانت مرتبطة بطلبات استبدال سابقة فسيتم إخفاؤها بدلاً من حذف سجلها.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('تأكيد الحذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      final linked = await Supabase.instance.client
+          .from('reward_redemptions')
+          .select('id')
+          .eq('reward_id', id)
+          .limit(1);
+      if ((linked as List).isNotEmpty) {
+        await Supabase.instance.client.rpc('admin_upsert_reward_catalog', params: {
+          'p_id': id,
+          'p_title_ar': item['title_ar'],
+          'p_description_ar': item['description_ar'],
+          'p_points_cost': item['points_cost'],
+          'p_stock_quantity': item['stock_quantity'],
+          'p_image_url': item['image_url'],
+          'p_is_active': false,
+        });
+        toast('لها طلبات سابقة؛ تم إخفاؤها للحفاظ على سجل الاستبدال.');
+      } else {
+        await Supabase.instance.client.from('reward_catalog').delete().eq('id', id);
+        toast('تم حذف المكافأة.');
+      }
+      if (mounted) setState(() => version++);
+    } catch (e) {
+      toast('تعذر حذف المكافأة: $e');
+    }
+  }
+
   Future<void> process(Map<String,dynamic> row, String action) async {
     final note = TextEditingController();
     final label = action == 'approve' ? 'الموافقة على الطلب' :
@@ -1399,7 +1445,19 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
           subtitle: Text(r['points_cost'].toString() + ' نقطة • ' +
             (r['stock_quantity'] == null ? 'مخزون غير محدود' : 'المخزون: ' + r['stock_quantity'].toString()) +
             ' • ' + (r['is_active'] == true ? 'منشورة' : 'غير منشورة')),
-          trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: () => editReward(r)),
+          trailing: PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'edit') editReward(r);
+              if (value == 'delete') deleteReward(r);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: ListTile(
+                dense: true, leading: Icon(Icons.edit_outlined), title: Text('تعديل'))),
+              PopupMenuItem(value: 'delete', child: ListTile(
+                dense: true, leading: Icon(Icons.delete_outline, color: Colors.red),
+                title: Text('حذف', style: TextStyle(color: Colors.red)))),
+            ],
+          ),
         ))),
         const SizedBox(height: 18),
         const Text('طلبات الاستبدال', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
