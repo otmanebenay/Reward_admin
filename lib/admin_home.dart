@@ -42,6 +42,7 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int index = 0;
+  bool showPlatformManagement = false;
   int refreshVersion = 0;
   Timer? _heartbeatTimer;
   Timer? _autoRefreshTimer;
@@ -113,7 +114,7 @@ class _AdminHomeState extends State<AdminHome> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF17243A),
         foregroundColor: Colors.white,
-        title: index == 0 ? const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('Reward Admin', style: TextStyle(fontWeight: FontWeight.w800)), Text('لوحة إدارة التطبيق', style: TextStyle(fontSize: 11, color: Colors.white70))]) : Text(s.title),
+        title: showPlatformManagement ? const Text('إدارة المنصة') : index == 0 ? const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('Reward Admin', style: TextStyle(fontWeight: FontWeight.w800)), Text('لوحة إدارة التطبيق', style: TextStyle(fontSize: 11, color: Colors.white70))]) : Text(s.title),
         actions: [
           IconButton(onPressed: () async {
             await Supabase.instance.client.auth.signOut();
@@ -138,18 +139,16 @@ class _AdminHomeState extends State<AdminHome> {
           itemBuilder: (context, i) => ListTile(
             selected: i == index, leading: Icon(items[i].icon),
             title: Text(items[i].title),
-            onTap: () { setState(() => index = i); Navigator.pop(context); }))),
+            onTap: () { setState(() { index = i; showPlatformManagement = false; }); Navigator.pop(context); }))),
       ]))),
-      body: index == 0
-          ? OverviewPage(
-              role: widget.role,
-              sections: items,
-              onSelect: (section) => setState(() => index = items.indexOf(section)),
-            )
-          : page(s),
+      body: showPlatformManagement
+          ? PlatformManagementPage(sections: items, onSelect: (section) => setState(() { index = items.indexOf(section); showPlatformManagement = false; }))
+          : index == 0
+              ? OverviewPage(role: widget.role, sections: items, onSelect: (section) => setState(() => index = items.indexOf(section)), onOpenPlatform: () => setState(() => showPlatformManagement = true))
+              : page(s),
       bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
-        onDestinationSelected: (i) => setState(() => index = i),
+        onDestinationSelected: (i) => setState(() { index = i; showPlatformManagement = false; }),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'الرئيسية'),
           NavigationDestination(icon: Icon(Icons.people_outline), label: 'المستخدمون'),
@@ -165,10 +164,12 @@ class OverviewPage extends StatelessWidget {
     required this.role,
     required this.sections,
     required this.onSelect,
+    required this.onOpenPlatform,
   });
   final String role;
   final List<AdminSection> sections;
   final ValueChanged<AdminSection> onSelect;
+  final VoidCallback onOpenPlatform;
 
   static const _bg = Color(0xFF111827);
   static const _panel = Color(0xFF263449);
@@ -267,10 +268,7 @@ class OverviewPage extends StatelessWidget {
             borderRadius: BorderRadius.circular(15),
             child: InkWell(
               borderRadius: BorderRadius.circular(15),
-              onTap: () {
-                final target = sections.where((s) => s.title == 'الإعدادات').firstOrNull;
-                if (target != null) onSelect(target);
-              },
+              onTap: onOpenPlatform,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
                 decoration: BoxDecoration(
@@ -307,23 +305,64 @@ class OverviewPage extends StatelessWidget {
               _metric('إنجازات المهام', 'task_completions', Icons.fact_check_outlined, const Color(0xFF34D399)),
             ],
           ),
-          const SizedBox(height: 20),
-          const Text('إدارة المنصة',
-            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          const Text('الأرقام تُحمّل مباشرة من قاعدة البيانات. افتح المالية والتقارير لمراجعة تفاصيل الإيرادات.',
+            style: TextStyle(color: _muted, fontSize: 11, height: 1.5)),
+        ],
+      ),
+    );
+  }
+}
+
+class PlatformManagementPage extends StatelessWidget {
+  const PlatformManagementPage({super.key, required this.sections, required this.onSelect});
+  final List<AdminSection> sections;
+  final ValueChanged<AdminSection> onSelect;
+  static const _bg = Color(0xFF111827);
+  static const _panel = Color(0xFF263449);
+  static const _muted = Color(0xFFCBD5E1);
+
+  @override
+  Widget build(BuildContext context) {
+    final destinations = sections.where((s) => s.title != 'نظرة عامة').toList();
+    const accents = [Color(0xFF60A5FA), Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFFC084FC)];
+    return Container(
+      color: _bg,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
+        children: [
+          const Text('جميع أدوات التحكم والإعدادات في مكان واحد', style: TextStyle(color: _muted, fontSize: 12)),
+          const SizedBox(height: 16),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: destinations.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, crossAxisSpacing: 9, mainAxisSpacing: 9,
-              childAspectRatio: 2.45,
+              crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 2.15,
             ),
-            itemBuilder: (context, index) => _sectionCard(context, destinations[index], index),
+            itemBuilder: (context, index) {
+              final section = destinations[index];
+              final color = accents[index % accents.length];
+              return Material(
+                color: _panel,
+                borderRadius: BorderRadius.circular(15),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(15),
+                  onTap: () => onSelect(section),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF34445B))),
+                    child: Row(children: [
+                      Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(11)), child: Icon(section.icon, color: color, size: 21)),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(section.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12))),
+                      const Icon(Icons.chevron_left, color: _muted, size: 18),
+                    ]),
+                  ),
+                ),
+              );
+            },
           ),
-          const SizedBox(height: 12),
-          const Text('الأرقام تُحمّل مباشرة من قاعدة البيانات. افتح المالية والتقارير لمراجعة تفاصيل الإيرادات.',
-            style: TextStyle(color: _muted, fontSize: 11, height: 1.5)),
         ],
       ),
     );
