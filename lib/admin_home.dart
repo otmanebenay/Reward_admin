@@ -1079,34 +1079,129 @@ String _formatAdminDate(dynamic value) {
       '  ' + two(date.hour) + ':' + two(date.minute);
 }
 
-class FinanceReportPage extends StatelessWidget {
+class FinanceReportPage extends StatefulWidget {
   const FinanceReportPage({super.key});
-  Future<List<Map<String,dynamic>>> load() async {
-    final v=await Supabase.instance.client.from('wallet_transactions')
-      .select('points,transaction_type,description,created_at')
-      .order('created_at',ascending:false).limit(500);
-    return List<Map<String,dynamic>>.from(v);
-  }
   @override
-  Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:load(),builder:(context,s){
-    if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-    if(s.hasError)return ErrorPanel(title:'تعذر تحميل التقرير المالي',error:s.error.toString(),onRetry:()=>{});
-    final rows=s.data??[]; double plus=0,minus=0;
-    for(final r in rows){final p=(r['points'] as num?)?.toDouble()??0;if(p>=0){plus+=p;}else{minus+=p.abs();}}
-    return ListView(padding:const EdgeInsets.all(16),children:[
-      const Text('ملخص دفتر النقاط',style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-      const SizedBox(height:5),const Text('الأرقام محسوبة من آخر 500 حركة متاحة، وليست كشفاً محاسبياً كاملاً.'),
-      const SizedBox(height:14),Wrap(spacing:10,runSpacing:10,children:[
-        FinanceMetric(title:'الإضافات',value:plus,icon:Icons.trending_up),
-        FinanceMetric(title:'الخصومات',value:minus,icon:Icons.trending_down),
-        FinanceMetric(title:'الصافي',value:plus-minus,icon:Icons.account_balance),
-      ]),
-      const SizedBox(height:18),Text('أحدث الحركات (${rows.length})',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
-      ...rows.take(50).map((r){final p=(r['points'] as num?)?.toDouble()??0;return Card(elevation:0,child:ListTile(
-        title:Text(r['transaction_type']?.toString()??'حركة'),subtitle:Text(r['description']?.toString()??''),
-        trailing:Text('${p>0?'+':''}${p.toStringAsFixed(0)}',style:const TextStyle(fontWeight:FontWeight.bold))));}),
-    ]);
-  });
+  State<FinanceReportPage> createState() => _FinanceReportPageState();
+}
+
+class _FinanceReportPageState extends State<FinanceReportPage> {
+  late Future<List<Map<String, dynamic>>> future;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  void load() {
+    future = Supabase.instance.client
+        .from('wallet_transactions')
+        .select('points,transaction_type,description,created_at')
+        .order('created_at', ascending: false)
+        .limit(500)
+        .then((rows) => List<Map<String, dynamic>>.from(rows));
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return ErrorPanel(
+          title: 'تعذر تحميل التقرير المالي',
+          error: 'تحقق من الاتصال والصلاحيات ثم أعد المحاولة.',
+          onRetry: () => setState(load),
+        );
+      }
+      final rows = snapshot.data ?? [];
+      double plus = 0, minus = 0;
+      for (final row in rows) {
+        final points = (row['points'] as num?)?.toDouble() ?? 0;
+        if (points >= 0) { plus += points; } else { minus += points.abs(); }
+      }
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('الملخص المالي',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          const Text(
+            'ملخص حركات النقاط المسجلة. يعرض آخر 500 حركة فقط، ولا يُعد كشفاً محاسبياً كاملاً.',
+            style: TextStyle(color: Color(0xFF68758A), height: 1.4)),
+          const SizedBox(height: 14),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            FinanceMetric(title: 'إجمالي الإضافات', value: plus, icon: Icons.trending_up),
+            FinanceMetric(title: 'إجمالي الخصومات', value: minus, icon: Icons.trending_down),
+            FinanceMetric(title: 'صافي الحركة', value: plus - minus, icon: Icons.account_balance),
+          ]),
+          const SizedBox(height: 20),
+          Text('أحدث الحركات (' + rows.length.toString() + ')',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          const SizedBox(height: 8),
+          if (rows.isEmpty)
+            const Card(child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text('لا توجد حركات مالية مسجلة حتى الآن.',
+                textAlign: TextAlign.center),
+            )),
+          ...rows.take(50).map((row) {
+            final points = (row['points'] as num?)?.toDouble() ?? 0;
+            final positive = points >= 0;
+            return Card(
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: positive
+                      ? const Color(0xFFEAF7EF) : const Color(0xFFFFF0ED),
+                  child: Icon(
+                    positive ? Icons.add_rounded : Icons.remove_rounded,
+                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
+                  ),
+                ),
+                title: Text(_transactionTypeLabel(row['transaction_type']?.toString()),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(
+                  (row['description']?.toString().trim().isNotEmpty ?? false)
+                      ? row['description'].toString()
+                      : _formatAdminDate(row['created_at']),
+                  maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: Text(
+                  (positive ? '+' : '') + points.toStringAsFixed(0),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      );
+    },
+  );
+}
+
+String _transactionTypeLabel(String? type) {
+  const labels = {
+    'task_reward': 'مكافأة مهمة',
+    'referral_reward': 'مكافأة إحالة',
+    'daily_reward': 'مكافأة يومية',
+    'topup_reserve': 'حجز رصيد للتعبئة',
+    'topup_refund': 'إرجاع رصيد التعبئة',
+    'topup_completed': 'إتمام طلب التعبئة',
+    'admin_adjustment': 'تسوية إدارية',
+    'offerwall_reward': 'مكافأة Offerwall',
+    'tplayad_reward': 'مكافأة TPlayAd',
+    'cpx_research_reward': 'مكافأة CPX Research',
+    'cpa_lead_reward': 'مكافأة CPAlead',
+    'store_redemption': 'استبدال من المتجر',
+    'store_refund': 'إرجاع من المتجر',
+  };
+  if (type == null || type.isEmpty) return 'حركة مالية';
+  return labels[type] ?? type.replaceAll('_', ' ');
 }
 
 class FinanceMetric extends StatelessWidget {
@@ -1154,6 +1249,27 @@ String _displayAdminValue(String key, dynamic value) {
     return _formatAdminDate(value);
   }
   if (key == 'role' || key == 'actor_role') return _roleLabel(value.toString());
+  if (key == 'status' || key == 'processing_status') {
+    const statuses = {
+      'pending': 'قيد الانتظار',
+      'processing': 'قيد المعالجة',
+      'completed': 'مكتمل',
+      'approved': 'مقبول',
+      'rejected': 'مرفوض',
+      'active': 'نشط',
+      'inactive': 'غير نشط',
+      'credited': 'تمت إضافة المكافأة',
+      'duplicate': 'عملية مكررة',
+      'daily_limit_exceeded': 'تم بلوغ الحد اليومي',
+      'unknown_user': 'مستخدم غير معروف',
+      'screened_out': 'لم يجتز التأهيل',
+      'reversal_pending_review': 'مراجعة استرداد معلقة',
+      'failed': 'فشل',
+      'cancelled': 'ملغى',
+      'canceled': 'ملغى',
+    };
+    return statuses[value.toString()] ?? value.toString();
+  }
   if (value is bool) return value ? 'نعم' : 'لا';
   return value.toString();
 }
@@ -1175,7 +1291,12 @@ String _fieldLabel(String k) {
     'processing_status':'حالة المعالجة','goal_id':'معرّف الهدف','click_id':'معرّف النقرة',
     'reward':'المكافأة','country':'الدولة','actor_user_id':'منفذ العملية','actor_role':'دور المنفذ',
     'action':'العملية','target_type':'نوع العنصر','target_id':'معرّف العنصر','details':'تفاصيل',
-    'read_at':'تاريخ القراءة',
+    'read_at':'تاريخ القراءة','email':'البريد الإلكتروني','campaign_id':'معرّف الحملة',
+    'campaign_name':'اسم الحملة','event_type':'نوع الحدث','amount_usd':'المبلغ بالدولار',
+    'amount_local':'المبلغ بالعملة المحلية','app_share_points':'حصة التطبيق بالنقاط',
+    'provider_key':'مزود العروض','is_enabled':'حالة الإظهار','updated_by':'آخر من عدّل',
+    'last_seen_at':'آخر ظهور','payout_type':'نوع المكافأة','review_period_hours':'مدة المراجعة',
+    'conversion':'شرط إتمام العرض','daily_cap':'الحد اليومي','offer_rank':'ترتيب العرض',
   };
   return labels[k]??k;
 }
