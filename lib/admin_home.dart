@@ -338,7 +338,8 @@ class _DataAdminPageState extends State<DataAdminPage> {
     final tiers = TextEditingController(
       text: ((row?['reward_tiers'] as List?) ?? const []).map((e) => '${e['threshold']}:${e['points']}').join('\n'),
     );
-    String condition = config['condition_type']?.toString() ?? 'tasks';
+    String condition = config['condition_type']?.toString() ?? (row == null ? 'tasks' : 'manual');
+    String taskType = row?['task_type']?.toString() ?? 'challenge';
     String proof = config['proof_method']?.toString() ?? 'admin_review';
     String recurrence = config['recurrence']?.toString() ?? 'once';
     bool active = row?['is_active'] == true;
@@ -377,6 +378,19 @@ class _DataAdminPageState extends State<DataAdminPage> {
                     const SizedBox(height: 8),
                     TextField(controller: dfr, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المهمة بالفرنسية')),
                     const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      value: taskType,
+                      decoration: const InputDecoration(labelText: 'تصنيف المهمة في التطبيق'),
+                      items: const [
+                        DropdownMenuItem(value: 'daily', child: Text('يومية')),
+                        DropdownMenuItem(value: 'video', child: Text('فيديو')),
+                        DropdownMenuItem(value: 'survey', child: Text('استبيان')),
+                        DropdownMenuItem(value: 'offer', child: Text('عرض')),
+                        DropdownMenuItem(value: 'challenge', child: Text('تحدٍ')),
+                      ],
+                      onChanged: (v) => setDialog(() => taskType = v ?? 'challenge'),
+                    ),
+                    const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       value: condition,
                       decoration: const InputDecoration(labelText: 'شرط إتمام المهمة'),
@@ -518,7 +532,6 @@ class _DataAdminPageState extends State<DataAdminPage> {
             'points': int.parse(parts[1].trim()),
           });
         }
-        final taskType = condition == 'daily' ? 'daily' : 'challenge';
         final taskConfig = <String, dynamic>{
           'condition_type': condition,
           'threshold': int.tryParse(threshold.text.trim()) ?? 0,
