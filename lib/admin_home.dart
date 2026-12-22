@@ -113,7 +113,7 @@ class _AdminHomeState extends State<AdminHome> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF17243A),
         foregroundColor: Colors.white,
-        title: Text(s.title),
+        title: index == 0 ? const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [Text('Reward Admin', style: TextStyle(fontWeight: FontWeight.w800)), Text('لوحة إدارة التطبيق', style: TextStyle(fontSize: 11, color: Colors.white70))]) : Text(s.title),
         actions: [
           IconButton(onPressed: () async {
             await Supabase.instance.client.auth.signOut();
@@ -190,7 +190,11 @@ class OverviewPage extends StatelessWidget {
             Icon(icon, color: accent, size: 21),
             const SizedBox(height: 8),
             FutureBuilder<int>(
-              future: Supabase.instance.client.from(table).count(CountOption.exact),
+              future: table == 'support_tickets'
+                  ? Supabase.instance.client.rpc('admin_list_support_tickets', params: {}).then((v) => (v as List).length)
+                  : table == 'user_risk_signals'
+                      ? Supabase.instance.client.rpc('admin_risk_signals').then((v) => (v as Map)['total'] as int? ?? 0)
+                      : Supabase.instance.client.from(table).count(CountOption.exact),
               builder: (context, snapshot) => Text(
                 snapshot.hasError ? '—' : snapshot.hasData ? snapshot.data.toString() : '…',
                 style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800),
