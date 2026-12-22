@@ -1351,21 +1351,40 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     }
   }
 
+  Future<Map<String, dynamic>> loadStoreData() async {
+    // The catalog is the primary store content. A failure in the optional
+    // redemption-history RPC must not prevent administrators from opening it.
+    final catalog = await loadCatalog();
+    try {
+      final redemptions = await loadRedemptions();
+      return {'catalog': catalog, 'redemptions': redemptions, 'redemptionsError': null};
+    } catch (error) {
+      return {'catalog': catalog, 'redemptions': <Map<String, dynamic>>[], 'redemptionsError': error.toString()};
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<dynamic>>(
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
     key: ValueKey(version),
-    future: Future.wait([loadCatalog(), loadRedemptions()]),
+    future: loadStoreData(),
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return const Center(child: CircularProgressIndicator());
       }
       if (snapshot.hasError) {
-        return ErrorPanel(title: 'تعذر تحميل متجر النقاط',
+        return ErrorPanel(title: 'تعذر تحميل كتالوج متجر النقاط',
           error: snapshot.error.toString(), onRetry: () => setState(() => version++));
       }
-      final catalog = snapshot.data![0] as List<Map<String,dynamic>>;
-      final redemptions = snapshot.data![1] as List<Map<String,dynamic>>;
+      final data = snapshot.data!;
+      final catalog = data['catalog'] as List<Map<String,dynamic>>;
+      final redemptions = data['redemptions'] as List<Map<String,dynamic>>;
+      final redemptionsError = data['redemptionsError'] as String?;
       return ListView(padding: const EdgeInsets.all(14), children: [
+        if (redemptionsError != null)
+          Card(color: Colors.orange.withOpacity(.10), child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text('تعذر تحميل طلبات الاستبدال، لكن يمكنك إدارة كتالوج المكافآت. التفاصيل: $redemptionsError'),
+          )),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: busy ? null : () => editReward(),
           icon: const Icon(Icons.add), label: const Text('إضافة مكافأة جديدة'))),
