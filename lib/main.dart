@@ -11,7 +11,7 @@ const _supabaseKey = String.fromEnvironment(
   defaultValue: 'sb_publishable_hjhicr61SMBvqKfVaB4oFg_i70pmsKS',
 );
 const _brand = Color(0xFF17243A);
-const _accent = Color(0xFF4F7CFF);
+const _accent = Color(0xFFC6A45A);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,7 +33,7 @@ class RewardAdminApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: _accent),
+        colorScheme: ColorScheme.fromSeed(seedColor: _accent, brightness: Brightness.light).copyWith(primary: _accent, secondary: const Color(0xFF263B59)),
         scaffoldBackgroundColor: const Color(0xFFF6F7FB),
         cardTheme: CardThemeData(
           color: Colors.white,
