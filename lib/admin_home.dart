@@ -140,7 +140,13 @@ class _AdminHomeState extends State<AdminHome> {
             title: Text(items[i].title),
             onTap: () { setState(() => index = i); Navigator.pop(context); }))),
       ]))),
-      body: page(s),
+      body: index == 0
+          ? OverviewPage(
+              role: widget.role,
+              sections: items,
+              onSelect: (section) => setState(() => index = items.indexOf(section)),
+            )
+          : page(s),
       bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
         onDestinationSelected: (i) => setState(() => index = i),
@@ -154,25 +160,116 @@ class _AdminHomeState extends State<AdminHome> {
 }
 
 class OverviewPage extends StatelessWidget {
-  const OverviewPage({super.key});
+  const OverviewPage({
+    super.key,
+    required this.role,
+    required this.sections,
+    required this.onSelect,
+  });
+  final String role;
+  final List<AdminSection> sections;
+  final ValueChanged<AdminSection> onSelect;
+
+  static const _colors = <Color>[
+    Color(0xFF356AE6), Color(0xFF159A83), Color(0xFF8A5AD6),
+    Color(0xFFE18B35), Color(0xFFDB5C72), Color(0xFF397EAA),
+  ];
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('لوحة متابعة Reward', style: TextStyle(fontSize: 23,
-      fontWeight: FontWeight.bold, color: Color(0xFF17243A))),
-    const SizedBox(height: 6),
-    const Text('ملخص مباشر من قاعدة البيانات وفق صلاحيات حسابك.'),
-    const SizedBox(height: 16),
-    Wrap(spacing: 10, runSpacing: 10, children: const [
-      CountCard(title: 'المستخدمون', table: 'profiles', icon: Icons.people_outline),
-      CountCard(title: 'المهام', table: 'tasks', icon: Icons.task_alt),
-      CountCard(title: 'طلبات الشحن', table: 'topup_requests', icon: Icons.payments_outlined),
-      CountCard(title: 'المعاملات', table: 'wallet_transactions', icon: Icons.receipt_long),
-      CountCard(title: 'الإحالات', table: 'referrals', icon: Icons.group_add),
-    ]),
-    const SizedBox(height: 18),
-    const Card(child: Padding(padding: EdgeInsets.all(16), child: Text(
-      'تُنفّذ العمليات الإدارية الحساسة عبر دوال خادمية تتحقق من صلاحية الحساب.'))),
-  ]);
+  Widget build(BuildContext context) {
+    final destinations = sections.where((s) => s.title != 'نظرة عامة').toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF17243A), Color(0xFF29466F)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('مرحباً بك في Reward Admin',
+                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('إدارة المنصة ومتابعة العمليات • الصلاحية: $role',
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              const SizedBox(height: 16),
+              const Row(children: [
+                Icon(Icons.shield_rounded, color: Color(0xFF8FC4FF), size: 18),
+                SizedBox(width: 7),
+                Text('لوحة الإدارة الآمنة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              ]),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text('ملخص المنصة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17243A))),
+        const SizedBox(height: 10),
+        const Wrap(spacing: 8, runSpacing: 8, children: [
+          CountCard(title: 'المستخدمون', table: 'profiles', icon: Icons.people_outline),
+          CountCard(title: 'المهام', table: 'tasks', icon: Icons.task_alt),
+          CountCard(title: 'طلبات الشحن', table: 'topup_requests', icon: Icons.payments_outlined),
+          CountCard(title: 'المعاملات', table: 'wallet_transactions', icon: Icons.receipt_long),
+          CountCard(title: 'الإحالات', table: 'referrals', icon: Icons.group_add),
+        ]),
+        const SizedBox(height: 22),
+        const Text('أقسام الإدارة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17243A))),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: destinations.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10,
+            childAspectRatio: 1.22,
+          ),
+          itemBuilder: (context, index) {
+            final section = destinations[index];
+            final color = _colors[index % _colors.length];
+            return Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(19),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(19),
+                onTap: () => onSelect(section),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(19),
+                    border: Border.all(color: const Color(0xFFE8ECF3)),
+                    boxShadow: const [BoxShadow(color: Color(0x080D1B32), blurRadius: 12, offset: Offset(0, 4))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        width: 43, height: 43,
+                        decoration: BoxDecoration(color: color.withOpacity(.11), borderRadius: BorderRadius.circular(14)),
+                        child: Icon(section.icon, color: color, size: 23),
+                      ),
+                      Row(children: [
+                        Expanded(child: Text(section.title,
+                          maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF25334A)))),
+                        Icon(Icons.arrow_back_ios_new_rounded, size: 13, color: color),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
 }
 
 class CountCard extends StatelessWidget {
@@ -236,53 +333,230 @@ class _DataAdminPageState extends State<DataAdminPage> {
     final dfr = TextEditingController(text: row?['description_fr']?.toString());
     final points = TextEditingController(text: row?['reward_points']?.toString() ?? '10');
     final limit = TextEditingController(text: row?['daily_limit']?.toString() ?? '');
-    String type = row?['task_type']?.toString() ?? 'daily';
+    final maxParticipants = TextEditingController(text: row?['max_participants']?.toString() ?? '');
+    final config = Map<String, dynamic>.from(row?['task_config'] is Map ? row!['task_config'] as Map : const {});
+    final threshold = TextEditingController(text: config['threshold']?.toString() ?? '20');
+    final friendCount = TextEditingController(text: config['friend_count']?.toString() ?? '1');
+    final proofInstructions = TextEditingController(text: config['proof_instructions']?.toString() ?? '');
+    final tiers = TextEditingController(
+      text: ((row?['reward_tiers'] as List?) ?? const []).map((e) => '${e['threshold']}:${e['points']}').join('\n'),
+    );
+    String condition = config['condition_type']?.toString() ?? 'tasks';
+    String proof = config['proof_method']?.toString() ?? 'admin_review';
+    String recurrence = config['recurrence']?.toString() ?? 'once';
+    String type = row?['task_type']?.toString() ?? 'challenge';
     bool active = row?['is_active'] == true;
-    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
-      StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-        title: Text(row == null ? 'إضافة مهمة' : 'تعديل المهمة'),
-        content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: ar, decoration: const InputDecoration(labelText: 'العنوان بالعربية')),
-            TextField(controller: fr, decoration: const InputDecoration(labelText: 'العنوان بالفرنسية')),
-            TextField(controller: dar, maxLines: 2, decoration: const InputDecoration(labelText: 'الوصف بالعربية')),
-            TextField(controller: dfr, maxLines: 2, decoration: const InputDecoration(labelText: 'الوصف بالفرنسية')),
-            DropdownButtonFormField<String>(value: type, decoration: const InputDecoration(labelText: 'نوع المهمة'),
-              items: const [
-                DropdownMenuItem(value: 'daily', child: Text('يومية')),
-                DropdownMenuItem(value: 'video', child: Text('فيديو')),
-                DropdownMenuItem(value: 'survey', child: Text('استبيان')),
-                DropdownMenuItem(value: 'offer', child: Text('عرض')),
-                DropdownMenuItem(value: 'challenge', child: Text('تحدي')),
-              ], onChanged: (v) => setDialog(() => type = v ?? 'daily')),
-            TextField(controller: points, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'المكافأة بالنقاط')),
-            TextField(controller: limit, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'الحد اليومي (اختياري)')),
-            SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
-              title: const Text('تفعيل المهمة'), onChanged: (v) => setDialog(() => active = v)),
-          ]))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('حفظ')),
-        ],
-      )));
+    DateTime? startsAt = DateTime.tryParse(row?['starts_at']?.toString() ?? '')?.toLocal();
+    DateTime? endsAt = DateTime.tryParse(row?['ends_at']?.toString() ?? '')?.toLocal();
+
+    Future<DateTime?> chooseDate(DateTime? current) async {
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: current ?? DateTime.now(),
+        firstDate: DateTime(2024),
+        lastDate: DateTime(2035),
+      );
+      return picked;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) {
+          final isManual = condition == 'manual';
+          return AlertDialog(
+            title: Text(row == null ? 'إنشاء مهمة جديدة' : 'تعديل المهمة'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(controller: ar, decoration: const InputDecoration(labelText: 'اسم المهمة بالعربية')),
+                    const SizedBox(height: 8),
+                    TextField(controller: fr, decoration: const InputDecoration(labelText: 'اسم المهمة بالفرنسية')),
+                    const SizedBox(height: 8),
+                    TextField(controller: dar, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المهمة بالعربية')),
+                    const SizedBox(height: 8),
+                    TextField(controller: dfr, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المهمة بالفرنسية')),
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<String>(
+                      value: condition,
+                      decoration: const InputDecoration(labelText: 'شرط إتمام المهمة'),
+                      items: const [
+                        DropdownMenuItem(value: 'tasks', child: Text('إكمال عدد من المهام')),
+                        DropdownMenuItem(value: 'referrals', child: Text('إحالة عدد من الأصدقاء')),
+                        DropdownMenuItem(value: 'friend_tasks', child: Text('إكمال الصديق عدداً من المهام')),
+                        DropdownMenuItem(value: 'daily', child: Text('مهمة يومية أو أسبوعية')),
+                        DropdownMenuItem(value: 'manual', child: Text('مهمة يدوية مع إثبات')),
+                      ],
+                      onChanged: (v) => setDialog(() => condition = v ?? 'tasks'),
+                    ),
+                    const SizedBox(height: 8),
+                    if (condition == 'tasks' || condition == 'friend_tasks' || condition == 'daily')
+                      TextField(
+                        controller: threshold,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: condition == 'daily' ? 'عدد مرات الإنجاز أو الأيام' : 'عدد المهام المطلوب إكمالها',
+                        ),
+                      ),
+                    if (condition == 'referrals' || condition == 'friend_tasks') ...[
+                      const SizedBox(height: 8),
+                      TextField(controller: friendCount, keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: condition == 'referrals' ? 'عدد الأصدقاء المطلوب إحالتهم' : 'عدد الأصدقاء المشاركين')),
+                    ],
+                    if (condition == 'daily') ...[
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: recurrence,
+                        decoration: const InputDecoration(labelText: 'تكرار المهمة'),
+                        items: const [
+                          DropdownMenuItem(value: 'once', child: Text('مرة واحدة')),
+                          DropdownMenuItem(value: 'daily', child: Text('يومياً')),
+                          DropdownMenuItem(value: 'weekly', child: Text('أسبوعياً')),
+                        ],
+                        onChanged: (v) => setDialog(() => recurrence = v ?? 'once'),
+                      ),
+                    ],
+                    if (isManual) ...[
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        value: proof,
+                        decoration: const InputDecoration(labelText: 'طريقة إثبات الإنجاز'),
+                        items: const [
+                          DropdownMenuItem(value: 'admin_review', child: Text('مراجعة المشرف')),
+                          DropdownMenuItem(value: 'image', child: Text('صورة')),
+                          DropdownMenuItem(value: 'url', child: Text('رابط')),
+                        ],
+                        onChanged: (v) => setDialog(() => proof = v ?? 'admin_review'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(controller: proofInstructions, maxLines: 2,
+                        decoration: const InputDecoration(labelText: 'تعليمات الإثبات')),
+                    ],
+                    const SizedBox(height: 14),
+                    const Text('المكافأة', style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    TextField(controller: points, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'النقاط الأساسية')),
+                    const SizedBox(height: 8),
+                    TextField(controller: tiers, maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'مكافآت متدرجة (كل سطر: الشرط:النقاط)',
+                        hintText: '10:100\n50:700',
+                        helperText: 'مثال: إكمال 10 مهام = 100 نقطة',
+                      )),
+                    const SizedBox(height: 14),
+                    const Text('حدود ومدة المهمة', style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    TextField(controller: maxParticipants, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'الحد الأقصى للمشاركين (اختياري)')),
+                    const SizedBox(height: 8),
+                    TextField(controller: limit, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'الحد اليومي لكل مستخدم (اختياري)')),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await chooseDate(startsAt);
+                        if (picked != null) setDialog(() => startsAt = picked);
+                      },
+                      icon: const Icon(Icons.calendar_today_outlined),
+                      label: Text(startsAt == null ? 'تحديد تاريخ البداية' : 'البداية: ${startsAt!.day}/${startsAt!.month}/${startsAt!.year}'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await chooseDate(endsAt);
+                        if (picked != null) setDialog(() => endsAt = picked);
+                      },
+                      icon: const Icon(Icons.event_available_outlined),
+                      label: Text(endsAt == null ? 'تحديد تاريخ الانتهاء' : 'الانتهاء: ${endsAt!.day}/${endsAt!.month}/${endsAt!.year}'),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: active,
+                      title: const Text('نشر المهمة وتفعيلها'),
+                      onChanged: (v) => setDialog(() => active = v),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF2F6FF),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFDCE6FA)),
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('معاينة بطاقة المهمة', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF244B91))),
+                        const SizedBox(height: 5),
+                        Text(ar.text.isEmpty ? 'اسم المهمة سيظهر هنا' : ar.text,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(dar.text.isEmpty ? 'وصف المهمة سيظهر هنا' : dar.text),
+                        const SizedBox(height: 5),
+                        Text('${points.text} نقطة • ${active ? 'مفعّلة' : 'مسودة'}',
+                          style: const TextStyle(color: Color(0xFF356AE6), fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ المهمة')),
+            ],
+          );
+        },
+      ),
+    );
+
     if (ok == true) {
       try {
+        final parsedTiers = <Map<String, int>>[];
+        for (final line in tiers.text.split('\n')) {
+          if (line.trim().isEmpty) continue;
+          final parts = line.split(':');
+          if (parts.length != 2) throw const FormatException('صيغة المكافآت المتدرجة غير صحيحة');
+          parsedTiers.add({
+            'threshold': int.parse(parts[0].trim()),
+            'points': int.parse(parts[1].trim()),
+          });
+        }
+        final taskType = condition == 'daily' ? 'daily' : 'challenge';
+        final taskConfig = <String, dynamic>{
+          'condition_type': condition,
+          'threshold': int.tryParse(threshold.text.trim()) ?? 0,
+          'friend_count': int.tryParse(friendCount.text.trim()) ?? 0,
+          'proof_method': proof,
+          'proof_instructions': proofInstructions.text.trim(),
+          'recurrence': recurrence,
+          'version': 1,
+        };
         await Supabase.instance.client.rpc('admin_save_task', params: {
-          'p_task_id': row?['id'], 'p_title_ar': ar.text.trim(),
+          'p_task_id': row?['id'],
+          'p_title_ar': ar.text.trim(),
           'p_title_fr': fr.text.trim().isEmpty ? null : fr.text.trim(),
           'p_description_ar': dar.text.trim().isEmpty ? null : dar.text.trim(),
           'p_description_fr': dfr.text.trim().isEmpty ? null : dfr.text.trim(),
-          'p_task_type': type, 'p_reward_points': int.parse(points.text.trim()),
-          'p_is_active': active, 'p_starts_at': row?['starts_at'],
-          'p_ends_at': row?['ends_at'],
+          'p_task_type': taskType,
+          'p_reward_points': int.parse(points.text.trim()),
+          'p_is_active': active,
+          'p_starts_at': startsAt?.toUtc().toIso8601String(),
+          'p_ends_at': endsAt == null ? null : DateTime(endsAt!.year, endsAt!.month, endsAt!.day, 23, 59, 59).toUtc().toIso8601String(),
           'p_daily_limit': limit.text.trim().isEmpty ? null : int.parse(limit.text.trim()),
+          'p_task_config': taskConfig,
+          'p_reward_tiers': parsedTiers,
+          'p_max_participants': maxParticipants.text.trim().isEmpty ? null : int.parse(maxParticipants.text.trim()),
         });
-        toast('تم حفظ المهمة.'); setState(load);
-      } catch (e) { toast('تعذر حفظ المهمة: $e'); }
+        toast('تم حفظ المهمة وشروطها ومكافآتها.');
+        setState(load);
+      } catch (e) {
+        toast('تعذر حفظ المهمة: $e');
+      }
     }
-    ar.dispose(); fr.dispose(); dar.dispose(); dfr.dispose(); points.dispose(); limit.dispose();
+    ar.dispose(); fr.dispose(); dar.dispose(); dfr.dispose(); points.dispose();
+    limit.dispose(); maxParticipants.dispose(); threshold.dispose(); friendCount.dispose();
+    proofInstructions.dispose(); tiers.dispose();
   }
 
   Future<void> review(Map<String,dynamic> row, String status) async {
