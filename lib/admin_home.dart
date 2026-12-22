@@ -2471,7 +2471,7 @@ class RiskCenterPage extends StatelessWidget {
               _metric('حسابات موثقة', _n(users, 'verified'), Icons.verified_user_outlined, _green),
               _metric('طلبات توثيق معلقة', _n(users, 'verification_pending'), Icons.pending_actions, _yellow),
             ]),
-            _heading('الملخص المالي', subtitle: 'الإيرادات بالدولار تُحتسب من أحداث المزودين المكتملة فقط، مع استبعاد أحداث الاختبار.'),
+            _heading('الملخص المالي', subtitle: 'الإيرادات بالدولار تُحتسب من أحداث المزودين المكتملة فقط، مع استبعاد أحداث الاختبار. حصة التطبيق تُجمع من المزودين الذين يسجلونها؛ TPlayAd لا يحفظ هذا الحقل منفصلاً.'),
             Wrap(spacing: 10, runSpacing: 10, children: [
               _metric('إيرادات المزودين المكتملة', _n(finance, 'gross_usd'), Icons.attach_money, _green, suffix: ' \
   const FinanceReportPage({super.key});
