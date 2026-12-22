@@ -1219,13 +1219,25 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
       action == 'fulfill' ? 'تأكيد تسليم المكافأة' : 'رفض الطلب وإرجاع النقاط';
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(label),
-      content: TextField(controller: note, maxLines: 3,
-        decoration: const InputDecoration(labelText: 'ملاحظة للمستخدم (اختيارية)')),
+      content: TextField(controller: note, maxLines: 4, maxLength: 2000,
+        decoration: InputDecoration(
+          labelText: action == 'fulfill'
+              ? 'بيانات التسليم للمستخدم (إلزامية)'
+              : 'ملاحظة للمستخدم (اختيارية)',
+          helperText: action == 'fulfill'
+              ? 'أدخل رمز الاستبدال أو رابط/تفاصيل التسليم.'
+              : null,
+        )),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
         FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('تأكيد')),
       ]));
     if (ok == true) {
+      if (action == 'fulfill' && note.text.trim().length < 3) {
+        toast('أدخل بيانات التسليم قبل تأكيد إتمام الطلب.');
+        note.dispose();
+        return;
+      }
       try {
         await Supabase.instance.client.rpc('admin_process_reward_redemption', params: {
           'p_redemption_id': row['id'], 'p_action': action,
