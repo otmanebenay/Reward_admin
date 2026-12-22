@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const adminSections = <AdminSection>[
@@ -652,6 +653,15 @@ class _DataAdminPageState extends State<DataAdminPage> {
                 PopupMenuItem(value: 'approved', child: Text('اعتماد')),
                 PopupMenuItem(value: 'rejected', child: Text('رفض')),
               ]);
+            } else if (widget.section.table == 'profiles' && row['public_id'] != null) {
+              trailing = IconButton(
+                tooltip: 'نسخ المعرف العام',
+                icon: const Icon(Icons.copy_rounded, color: Color(0xFFC6A45A)),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: row['public_id'].toString()));
+                  toast('تم نسخ المعرف العام.');
+                },
+              );
             }
             return Card(elevation: 0, child: ListTile(
               title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
