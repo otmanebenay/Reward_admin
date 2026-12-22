@@ -33,11 +33,11 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --split-per-abi
       - name: Publish direct APK download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: reward-admin-apk-${{ github.run_number }}
           name: Reward Admin APK ${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: build/app/outputs/flutter-apk/*.apk
           generate_release_notes: false
