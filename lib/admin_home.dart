@@ -275,7 +275,7 @@ class CountCard extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: (MediaQuery.sizeOf(context).width - 42) / 2,
+    width: (MediaQuery.sizeOf(context).width - 72) / 2,
     child: Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, color: const Color(0xFF4F7CFF)), const SizedBox(height: 8),
