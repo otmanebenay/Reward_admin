@@ -170,8 +170,8 @@ class OverviewPage extends StatelessWidget {
   final ValueChanged<AdminSection> onSelect;
 
   static const _colors = <Color>[
-    Color(0xFF356AE6), Color(0xFF159A83), Color(0xFF8A5AD6),
-    Color(0xFFE18B35), Color(0xFFDB5C72), Color(0xFF397EAA),
+    Color(0xFFC6A45A), Color(0xFF263B59), Color(0xFF8D7440),
+    Color(0xFF49617E), Color(0xFFB18D48), Color(0xFF34445B),
   ];
 
   @override
@@ -184,7 +184,7 @@ class OverviewPage extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF17243A), Color(0xFF29466F)],
+              colors: [Color(0xFF101B2D), Color(0xFF263B59)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
@@ -200,7 +200,7 @@ class OverviewPage extends StatelessWidget {
                 style: const TextStyle(color: Colors.white70, fontSize: 12)),
               const SizedBox(height: 16),
               const Row(children: [
-                Icon(Icons.shield_rounded, color: Color(0xFF8FC4FF), size: 18),
+                Icon(Icons.shield_rounded, color: Color(0xFFE0C27A), size: 18),
                 SizedBox(width: 7),
                 Text('لوحة الإدارة الآمنة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               ]),
@@ -216,6 +216,12 @@ class OverviewPage extends StatelessWidget {
           CountCard(title: 'طلبات الشحن', table: 'topup_requests', icon: Icons.payments_outlined),
           CountCard(title: 'المعاملات', table: 'wallet_transactions', icon: Icons.receipt_long),
           CountCard(title: 'الإحالات', table: 'referrals', icon: Icons.group_add),
+          CountCard(title: 'إنجازات المهام', table: 'task_completions', icon: Icons.fact_check_outlined),
+          CountCard(title: 'طلبات المتجر', table: 'reward_redemptions', icon: Icons.redeem_outlined),
+          CountCard(title: 'أحداث CPAlead', table: 'cpa_lead_events', icon: Icons.rocket_launch_outlined),
+          CountCard(title: 'استطلاعات CPX', table: 'cpx_research_events', icon: Icons.poll_outlined),
+          CountCard(title: 'أحداث Offerwall', table: 'offerwall_events', icon: Icons.card_giftcard_outlined),
+          CountCard(title: 'أحداث TPlayAd', table: 'tplayad_events', icon: Icons.ads_click_outlined),
         ]),
         const SizedBox(height: 22),
         const Text('أقسام الإدارة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17243A))),
@@ -280,7 +286,7 @@ class CountCard extends StatelessWidget {
     width: (MediaQuery.sizeOf(context).width - 72) / 2,
     child: Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: const Color(0xFF4F7CFF)), const SizedBox(height: 8),
+        Icon(icon, color: const Color(0xFFC6A45A)), const SizedBox(height: 8),
         Text(title, style: const TextStyle(color: Colors.black54)),
         FutureBuilder<int>(future: Supabase.instance.client.from(table).count(CountOption.exact),
           builder: (context, s) => Text(s.hasError ? 'غير متاح' : s.hasData ? s.data.toString() : '…',
