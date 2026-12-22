@@ -170,110 +170,158 @@ class OverviewPage extends StatelessWidget {
   final List<AdminSection> sections;
   final ValueChanged<AdminSection> onSelect;
 
-  static const _colors = <Color>[
-    Color(0xFFC6A45A), Color(0xFF263B59), Color(0xFF8D7440),
-    Color(0xFF49617E), Color(0xFFB18D48), Color(0xFF34445B),
-  ];
+  static const _bg = Color(0xFF111827);
+  static const _panel = Color(0xFF263449);
+  static const _muted = Color(0xFFCBD5E1);
+  static const _blue = Color(0xFF60A5FA);
+
+  Widget _metric(String title, String table, IconData icon, Color accent) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFF34445B)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: accent, size: 21),
+            const SizedBox(height: 8),
+            FutureBuilder<int>(
+              future: Supabase.instance.client.from(table).count(CountOption.exact),
+              builder: (context, snapshot) => Text(
+                snapshot.hasError ? '—' : snapshot.hasData ? snapshot.data.toString() : '…',
+                style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: _muted, fontSize: 11, height: 1.25)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard(BuildContext context, AdminSection section, int index) {
+    const accents = [Color(0xFF60A5FA), Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFFC084FC)];
+    final color = accents[index % accents.length];
+    return Material(
+      color: _panel,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () => onSelect(section),
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: const Color(0xFF34445B)),
+          ),
+          child: Row(children: [
+            Container(
+              width: 39, height: 39,
+              decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(12)),
+              child: Icon(section.icon, color: color, size: 21),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(section.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12))),
+            const Icon(Icons.chevron_left, color: _muted, size: 19),
+          ]),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final destinations = sections.where((s) => s.title != 'نظرة عامة').toList();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF101B2D), Color(0xFF263B59)],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
+    return Container(
+      color: _bg,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 26),
+        children: [
+          const Text('لوحة إدارة التطبيق',
+            style: TextStyle(color: _muted, fontSize: 12)),
+          const SizedBox(height: 16),
+          const Text('المتابعة اليومية',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _metric('طلبات الشحن', 'topup_requests', Icons.account_balance_wallet_outlined, _blue)),
+            const SizedBox(width: 8),
+            Expanded(child: _metric('تذاكر الدعم', 'support_tickets', Icons.forum_outlined, const Color(0xFF34D399))),
+            const SizedBox(width: 8),
+            Expanded(child: _metric('تنبيهات المخاطر', 'user_risk_signals', Icons.shield_outlined, const Color(0xFFFBBF24))),
+          ]),
+          const SizedBox(height: 14),
+          Material(
+            color: _panel,
+            borderRadius: BorderRadius.circular(15),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: () {
+                final target = sections.where((s) => s.title == 'الإعدادات').firstOrNull;
+                if (target != null) onSelect(target);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xFF34445B)),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.settings_outlined, color: _blue, size: 23),
+                  SizedBox(width: 11),
+                  Expanded(child: Text('إعدادات وإدارة التطبيق',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                  Icon(Icons.chevron_left, color: _muted),
+                ]),
+              ),
             ),
-            borderRadius: BorderRadius.circular(22),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 20),
+          const Text('نظرة عامة',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 9,
+            mainAxisSpacing: 9,
+            childAspectRatio: 1.42,
             children: [
-              const Text('مرحباً بك في Reward Admin',
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text('إدارة المنصة ومتابعة العمليات • الصلاحية: $role',
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              const SizedBox(height: 16),
-              const Row(children: [
-                Icon(Icons.shield_rounded, color: Color(0xFFE0C27A), size: 18),
-                SizedBox(width: 7),
-                Text('لوحة الإدارة الآمنة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              ]),
+              _metric('إجمالي المستخدمين', 'profiles', Icons.people_outline, _blue),
+              _metric('المهام', 'tasks', Icons.task_alt_outlined, const Color(0xFF34D399)),
+              _metric('المعاملات', 'wallet_transactions', Icons.receipt_long_outlined, const Color(0xFFC084FC)),
+              _metric('الإحالات', 'referrals', Icons.group_add_outlined, const Color(0xFFFBBF24)),
+              _metric('طلبات المتجر', 'reward_redemptions', Icons.redeem_outlined, _blue),
+              _metric('إنجازات المهام', 'task_completions', Icons.fact_check_outlined, const Color(0xFF34D399)),
             ],
           ),
-        ),
-        const SizedBox(height: 20),
-        const Text('ملخص المنصة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17243A))),
-        const SizedBox(height: 10),
-        const Wrap(spacing: 8, runSpacing: 8, children: [
-          CountCard(title: 'المستخدمون', table: 'profiles', icon: Icons.people_outline),
-          CountCard(title: 'المهام', table: 'tasks', icon: Icons.task_alt),
-          CountCard(title: 'طلبات الشحن', table: 'topup_requests', icon: Icons.payments_outlined),
-          CountCard(title: 'المعاملات', table: 'wallet_transactions', icon: Icons.receipt_long),
-          CountCard(title: 'الإحالات', table: 'referrals', icon: Icons.group_add),
-          CountCard(title: 'إنجازات المهام', table: 'task_completions', icon: Icons.fact_check_outlined),
-          CountCard(title: 'طلبات المتجر', table: 'reward_redemptions', icon: Icons.redeem_outlined),
-          CountCard(title: 'أحداث CPAlead', table: 'cpa_lead_events', icon: Icons.rocket_launch_outlined),
-          CountCard(title: 'استطلاعات CPX', table: 'cpx_research_events', icon: Icons.poll_outlined),
-          CountCard(title: 'أحداث Offerwall', table: 'offerwall_events', icon: Icons.card_giftcard_outlined),
-          CountCard(title: 'أحداث TPlayAd', table: 'tplayad_events', icon: Icons.ads_click_outlined),
-        ]),
-        const SizedBox(height: 22),
-        const Text('أقسام الإدارة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF17243A))),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: destinations.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10,
-            childAspectRatio: 1.22,
+          const SizedBox(height: 20),
+          const Text('إدارة المنصة',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: destinations.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, crossAxisSpacing: 9, mainAxisSpacing: 9,
+              childAspectRatio: 2.45,
+            ),
+            itemBuilder: (context, index) => _sectionCard(context, destinations[index], index),
           ),
-          itemBuilder: (context, index) {
-            final section = destinations[index];
-            final color = _colors[index % _colors.length];
-            return Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(19),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(19),
-                onTap: () => onSelect(section),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(19),
-                    border: Border.all(color: const Color(0xFFE8ECF3)),
-                    boxShadow: const [BoxShadow(color: Color(0x080D1B32), blurRadius: 12, offset: Offset(0, 4))],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        width: 43, height: 43,
-                        decoration: BoxDecoration(color: color.withOpacity(.11), borderRadius: BorderRadius.circular(14)),
-                        child: Icon(section.icon, color: color, size: 23),
-                      ),
-                      Row(children: [
-                        Expanded(child: Text(section.title,
-                          maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF25334A)))),
-                        Icon(Icons.arrow_back_ios_new_rounded, size: 13, color: color),
-                      ]),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ],
+          const SizedBox(height: 12),
+          const Text('الأرقام تُحمّل مباشرة من قاعدة البيانات. افتح المالية والتقارير لمراجعة تفاصيل الإيرادات.',
+            style: TextStyle(color: _muted, fontSize: 11, height: 1.5)),
+        ],
+      ),
     );
   }
 }
