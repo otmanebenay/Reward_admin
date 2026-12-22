@@ -315,7 +315,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
       final order = table == 'wallets' ? 'updated_at'
           : table == 'task_completions' ? 'completed_at' : 'created_at';
       final cols = table == 'profiles'
-          ? 'id,display_name,first_name,last_name,phone,preferred_language,referral_code,created_at' : '*';
+          ? 'id,username,public_id,display_name,first_name,last_name,phone,preferred_language,referral_code,created_at' : '*';
       future = Supabase.instance.client.from(table).select(cols)
         .order(order, ascending: false).limit(100)
         .then((v) => List<Map<String,dynamic>>.from(v));
@@ -344,7 +344,6 @@ class _DataAdminPageState extends State<DataAdminPage> {
     String condition = config['condition_type']?.toString() ?? 'tasks';
     String proof = config['proof_method']?.toString() ?? 'admin_review';
     String recurrence = config['recurrence']?.toString() ?? 'once';
-    String type = row?['task_type']?.toString() ?? 'challenge';
     bool active = row?['is_active'] == true;
     DateTime? startsAt = DateTime.tryParse(row?['starts_at']?.toString() ?? '')?.toLocal();
     DateTime? endsAt = DateTime.tryParse(row?['ends_at']?.toString() ?? '')?.toLocal();
@@ -612,7 +611,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
         error: s.error.toString(), onRetry: () => setState(load));
       final q = search.text.toLowerCase().trim();
       final rows = (s.data ?? []).where((r) => q.isEmpty ||
-        r.values.any((v) => v.toString().toLowerCase().contains(q))).toList();
+        r.entries.any((e) => e.key != 'id' && e.value.toString().toLowerCase().contains(q))).toList();
       if (rows.isEmpty) return const Center(child: Text('لا توجد سجلات مطابقة.'));
       return RefreshIndicator(onRefresh: () async => setState(load),
         child: ListView.builder(padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -645,7 +644,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
                 builder: (_) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(18),
                   children: [
                     Text(title, style: const TextStyle(fontWeight: FontWeight.bold,fontSize: 19)),
-                    ...row.entries.where((e) => e.key != 'payload').map((e) => ListTile(
+                    ...row.entries.where((e) => e.key != 'payload' && !(widget.section.table == 'profiles' && e.key == 'id')).map((e) => ListTile(
                       title: Text(_fieldLabel(e.key)),
                       subtitle: SelectableText(_displayAdminValue(e.key, e.value)))),
                   ]))),
@@ -657,7 +656,10 @@ class _DataAdminPageState extends State<DataAdminPage> {
   String _rowTitle(Map<String,dynamic> row) {
     for (final k in ['display_name','first_name','title_ar','subject','operator','offer_name',
       'transaction_type','description','transaction_id','click_id','role','status','phone']) {
-      if (row[k] != null && row[k].toString().isNotEmpty) return row[k].toString();
+      if (row[k] != null && row[k].toString().isNotEmpty) {
+        if (k == 'username') return '@${row[k]}';
+        return row[k].toString();
+      }
     }
     return row['phone']?.toString() ?? row['referral_code']?.toString() ?? 'سجل';
   }
@@ -1340,6 +1342,7 @@ String _auditValueLabel(String key, dynamic value) {
     };
     return types[value.toString()] ?? value.toString();
   }
+  if (key == 'username') return '@${value.toString().replaceFirst(RegExp(r'^@'), '')}';
   if (value is bool) return value ? 'نعم' : 'لا';
   return value.toString();
 }
@@ -1550,7 +1553,7 @@ String _displayAdminValue(String key, dynamic value) {
 
 String _fieldLabel(String k) {
   const labels={
-    'id':'المعرّف','user_id':'معرّف المستخدم','display_name':'اسم العرض','phone':'الهاتف',
+    'id':'المعرّف الداخلي','public_id':'معرّف المستخدم','username':'اسم المستخدم','user_id':'معرّف المستخدم الداخلي','display_name':'اسم العرض','phone':'الهاتف',
     'preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
     'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث',
     'status':'الحالة','title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة',
