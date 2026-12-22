@@ -369,11 +369,11 @@ class _DataAdminPageState extends State<DataAdminPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextField(controller: ar, decoration: const InputDecoration(labelText: 'اسم المهمة بالعربية')),
+                    TextField(controller: ar, onChanged: (_) => setDialog(() {}), decoration: const InputDecoration(labelText: 'اسم المهمة بالعربية')),
                     const SizedBox(height: 8),
                     TextField(controller: fr, decoration: const InputDecoration(labelText: 'اسم المهمة بالفرنسية')),
                     const SizedBox(height: 8),
-                    TextField(controller: dar, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المهمة بالعربية')),
+                    TextField(controller: dar, maxLines: 2, onChanged: (_) => setDialog(() {}), decoration: const InputDecoration(labelText: 'وصف المهمة بالعربية')),
                     const SizedBox(height: 8),
                     TextField(controller: dfr, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المهمة بالفرنسية')),
                     const SizedBox(height: 14),
@@ -435,7 +435,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
                     const SizedBox(height: 14),
                     const Text('المكافأة', style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    TextField(controller: points, keyboardType: TextInputType.number,
+                    TextField(controller: points, keyboardType: TextInputType.number, onChanged: (_) => setDialog(() {}),
                       decoration: const InputDecoration(labelText: 'النقاط الأساسية')),
                     const SizedBox(height: 8),
                     TextField(controller: tiers, maxLines: 3,
@@ -1520,6 +1520,22 @@ class StaticAdminPage extends StatelessWidget {
 
 String _displayAdminValue(String key, dynamic value) {
   if (value == null) return '—';
+  if (key == 'task_config' && value is Map) {
+    const labels = {
+      'tasks': 'إكمال مهام',
+      'referrals': 'إحالة أصدقاء',
+      'friend_tasks': 'إنجازات الأصدقاء',
+      'daily': 'مهمة دورية',
+      'manual': 'إثبات يدوي',
+    };
+    final type = labels[value['condition_type']] ?? value['condition_type']?.toString() ?? '—';
+    final threshold = value['threshold'];
+    final friends = value['friend_count'];
+    return [type, if (threshold != null && threshold != 0) 'العدد: $threshold', if (friends != null && friends != 0) 'الأصدقاء: $friends'].join(' • ');
+  }
+  if (key == 'reward_tiers' && value is List) {
+    return value.map((tier) => 'عند ${tier['threshold']}: ${tier['points']} نقطة').join('، ');
+  }
   if (key.endsWith('_at') || key == 'created_at' || key == 'updated_at') {
     return _formatAdminDate(value);
   }
@@ -1555,7 +1571,7 @@ String _fieldLabel(String k) {
     'preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
     'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث',
     'status':'الحالة','title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة',
-    'reward_points':'المكافأة بالنقاط','is_active':'نشط','available_points':'النقاط المتاحة',
+    'reward_points':'المكافأة بالنقاط','task_config':'شروط الإنجاز','reward_tiers':'المكافآت المتدرجة','max_participants':'الحد الأقصى للمشاركين','paused_at':'تاريخ الإيقاف','is_active':'نشط','available_points':'النقاط المتاحة',
     'reserved_points':'النقاط المحجوزة','points':'النقاط','transaction_type':'نوع المعاملة',
     'description':'الوصف','operator':'شركة الاتصالات','phone_number':'رقم الهاتف',
     'amount_mad':'المبلغ بالدرهم','points_reserved':'النقاط المحجوزة','admin_note':'ملاحظة المشرف',
