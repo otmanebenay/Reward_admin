@@ -1754,29 +1754,30 @@ class AnalyticsCenterPage extends StatefulWidget {
 }
 
 class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
-  static const _background = Color(0xFF111827);
-  static const _panel = Color(0xFF263449);
-  static const _muted = Color(0xFFCBD5E1);
-  static const _blue = Color(0xFF60A5FA);
-  static const _green = Color(0xFF34D399);
-  static const _yellow = Color(0xFFFBBF24);
-  static const _purple = Color(0xFFC084FC);
-  String _range = '7d';
-  DateTimeRange? _customRange;
-  late Future<Map<String, dynamic>> _future;
+  static const bg = Color(0xFF111827);
+  static const panel = Color(0xFF263449);
+  static const muted = Color(0xFFCBD5E1);
+  static const blue = Color(0xFF60A5FA);
+  static const green = Color(0xFF34D399);
+  static const yellow = Color(0xFFFBBF24);
+  static const purple = Color(0xFFC084FC);
+
+  String range = '7d';
+  DateTimeRange? customRange;
+  late Future<Map<String, dynamic>> future;
 
   @override
   void initState() {
     super.initState();
-    _future = _fetch();
+    future = fetch();
   }
 
-  DateTimeRange _bounds() {
+  DateTimeRange bounds() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     DateTime start;
     DateTime end = now;
-    switch (_range) {
+    switch (range) {
       case 'today': start = today; end = today.add(const Duration(days: 1)); break;
       case 'yesterday': start = today.subtract(const Duration(days: 1)); end = today; break;
       case '30d': start = now.subtract(const Duration(days: 30)); break;
@@ -1784,9 +1785,9 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
       case 'lastMonth': start = DateTime(now.year, now.month - 1, 1); end = DateTime(now.year, now.month, 1); break;
       case 'year': start = DateTime(now.year, 1, 1); break;
       case 'custom':
-        if (_customRange != null) {
-          start = DateTime(_customRange!.start.year, _customRange!.start.month, _customRange!.start.day);
-          end = DateTime(_customRange!.end.year, _customRange!.end.month, _customRange!.end.day).add(const Duration(days: 1));
+        if (customRange != null) {
+          start = DateTime(customRange!.start.year, customRange!.start.month, customRange!.start.day);
+          end = DateTime(customRange!.end.year, customRange!.end.month, customRange!.end.day).add(const Duration(days: 1));
         } else { start = now.subtract(const Duration(days: 7)); }
         break;
       default: start = now.subtract(const Duration(days: 7));
@@ -1794,577 +1795,101 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
     return DateTimeRange(start: start.toUtc(), end: end.toUtc());
   }
 
-  Future<Map<String, dynamic>> _fetch() async {
-    final bounds = _bounds();
+  Future<Map<String, dynamic>> fetch() async {
+    final period = bounds();
     final result = await Supabase.instance.client.rpc('admin_analytics_summary', params: {
-      'p_start': bounds.start.toIso8601String(),
-      'p_end': bounds.end.toIso8601String(),
+      'p_start': period.start.toIso8601String(),
+      'p_end': period.end.toIso8601String(),
     });
     return Map<String, dynamic>.from(result as Map);
   }
 
-  void _reload() => setState(() => _future = _fetch());
+  void reload() => setState(() => future = fetch());
 
-  Future<void> _pickRange() async {
+  Future<void> pickRange() async {
     final now = DateTime.now();
     final picked = await showDateRangePicker(
       context: context, firstDate: DateTime(2020), lastDate: now,
-      initialDateRange: _customRange ?? DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now),
+      initialDateRange: customRange ?? DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now),
       helpText: 'اختر فترة الإحصائيات', saveText: 'تطبيق', cancelText: 'إلغاء',
     );
     if (picked == null || !mounted) return;
-    setState(() { _customRange = picked; _range = 'custom'; _future = _fetch(); });
+    setState(() { customRange = picked; range = 'custom'; future = fetch(); });
   }
 
-  num _n(dynamic map, String key) {
+  num n(dynamic map, String key) {
     if (map is! Map) return 0;
     final value = map[key];
     return value is num ? value : num.tryParse(value?.toString() ?? '') ?? 0;
   }
 
-  String _count(dynamic value) {
+  String count(dynamic value) {
     final number = value is num ? value : num.tryParse(value?.toString() ?? '') ?? 0;
     return number.toStringAsFixed(0);
   }
 
-  String _usd(dynamic value) => r'
-  const FinanceReportPage({super.key});
-  @override
-  State<FinanceReportPage> createState() => _FinanceReportPageState();
-}
+  String usd(dynamic value) => r'$' + n({'v': value}, 'v').toStringAsFixed(4);
 
-class _FinanceReportPageState extends State<FinanceReportPage> {
-  late Future<List<Map<String, dynamic>>> future;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  void load() {
-    future = Supabase.instance.client
-        .from('wallet_transactions')
-        .select('points,transaction_type,description,created_at')
-        .order('created_at', ascending: false)
-        .limit(500)
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: future,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.hasError) {
-        return ErrorPanel(
-          title: 'تعذر تحميل التقرير المالي',
-          error: 'تحقق من الاتصال والصلاحيات ثم أعد المحاولة.',
-          onRetry: () => setState(load),
-        );
-      }
-      final rows = snapshot.data ?? [];
-      double plus = 0, minus = 0;
-      for (final row in rows) {
-        final points = (row['points'] as num?)?.toDouble() ?? 0;
-        if (points >= 0) { plus += points; } else { minus += points.abs(); }
-      }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('الملخص المالي',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          const Text(
-            'ملخص حركات النقاط المسجلة. يعرض آخر 500 حركة فقط، ولا يُعد كشفاً محاسبياً كاملاً.',
-            style: TextStyle(color: Color(0xFF68758A), height: 1.4)),
-          const SizedBox(height: 14),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            FinanceMetric(title: 'إجمالي الإضافات', value: plus, icon: Icons.trending_up),
-            FinanceMetric(title: 'إجمالي الخصومات', value: minus, icon: Icons.trending_down),
-            FinanceMetric(title: 'صافي الحركة', value: plus - minus, icon: Icons.account_balance),
-          ]),
-          const SizedBox(height: 20),
-          Text('أحدث الحركات (' + rows.length.toString() + ')',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          const SizedBox(height: 8),
-          if (rows.isEmpty)
-            const Card(child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text('لا توجد حركات مالية مسجلة حتى الآن.',
-                textAlign: TextAlign.center),
-            )),
-          ...rows.take(50).map((row) {
-            final points = (row['points'] as num?)?.toDouble() ?? 0;
-            final positive = points >= 0;
-            return Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: positive
-                      ? const Color(0xFFEAF7EF) : const Color(0xFFFFF0ED),
-                  child: Icon(
-                    positive ? Icons.add_rounded : Icons.remove_rounded,
-                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
-                  ),
-                ),
-                title: Text(_transactionTypeLabel(row['transaction_type']?.toString()),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  (row['description']?.toString().trim().isNotEmpty ?? false)
-                      ? row['description'].toString()
-                      : _formatAdminDate(row['created_at']),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Text(
-                  (positive ? '+' : '') + points.toStringAsFixed(0),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
-      );
-    },
-  );
-}
-
-String _transactionTypeLabel(String? type) {
-  const labels = {
-    'task_reward': 'مكافأة مهمة',
-    'referral_reward': 'مكافأة إحالة',
-    'daily_reward': 'مكافأة يومية',
-    'topup_reserve': 'حجز رصيد للتعبئة',
-    'topup_refund': 'إرجاع رصيد التعبئة',
-    'topup_completed': 'إتمام طلب التعبئة',
-    'admin_adjustment': 'تسوية إدارية',
-    'offerwall_reward': 'مكافأة Offerwall',
-    'tplayad_reward': 'مكافأة TPlayAd',
-    'cpx_research_reward': 'مكافأة CPX Research',
-    'cpa_lead_reward': 'مكافأة CPAlead',
-    'store_redemption': 'استبدال من المتجر',
-    'store_refund': 'إرجاع من المتجر',
-  };
-  if (type == null || type.isEmpty) return 'حركة مالية';
-  return labels[type] ?? type.replaceAll('_', ' ');
-}
-
-class FinanceMetric extends StatelessWidget {
-  const FinanceMetric({super.key,required this.title,required this.value,required this.icon});
-  final String title; final double value; final IconData icon;
-  @override
-  Widget build(BuildContext context)=>SizedBox(width:(MediaQuery.sizeOf(context).width-42)/2,
-    child:Card(elevation:0,child:Padding(padding:const EdgeInsets.all(14),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Icon(icon,color:const Color(0xFF4F7CFF)),const SizedBox(height:8),Text(title),
-        Text(value.toStringAsFixed(0),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
-      ]))));
-}
-
-class ErrorPanel extends StatelessWidget {
-  const ErrorPanel({super.key,required this.title,required this.error,required this.onRetry});
-  final String title,error; final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context)=>Center(child:Padding(padding:const EdgeInsets.all(22),
-    child:Column(mainAxisSize:MainAxisSize.min,children:[
-      const Icon(Icons.lock_outline,size:42,color:Color(0xFFB54708)),
-      Text(title,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-      const SizedBox(height:8),Text(error,textAlign:TextAlign.center),
-      OutlinedButton.icon(onPressed:onRetry,icon:const Icon(Icons.refresh),label:const Text('إعادة المحاولة')),
-    ])));
-}
-
-class StaticAdminPage extends StatelessWidget {
-  const StaticAdminPage({super.key,required this.section,required this.role});
-  final AdminSection section; final String role;
-  @override
-  Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
-    Icon(section.icon,size:44,color:const Color(0xFF4F7CFF)),const SizedBox(height:12),
-    Text(section.title,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-    const Card(child:Padding(padding:EdgeInsets.all(16),child:Text(
-      'تُدار إعدادات التطبيق الحساسة من خلال الخادم. لا توجد إعدادات إضافية مفعّلة هنا حالياً.',textAlign:TextAlign.center))),
-    Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('حساب المشرف'),subtitle:Text('الدور الحالي: $role'))),
-  ]);
-}
-
-
-String _displayAdminValue(String key, dynamic value) {
-  if (value == null) return '—';
-  if (key == 'task_config' && value is Map) {
-    const labels = {
-      'tasks': 'إكمال مهام',
-      'referrals': 'إحالة أصدقاء',
-      'friend_tasks': 'إنجازات الأصدقاء',
-      'daily': 'مهمة دورية',
-      'manual': 'إثبات يدوي',
-    };
-    final type = labels[value['condition_type']] ?? value['condition_type']?.toString() ?? '—';
-    final threshold = value['threshold'];
-    final friends = value['friend_count'];
-    return [type, if (threshold != null && threshold != 0) 'العدد: $threshold', if (friends != null && friends != 0) 'الأصدقاء: $friends'].join(' • ');
-  }
-  if (key == 'reward_tiers' && value is List) {
-    return value.map((tier) => 'عند ${tier['threshold']}: ${tier['points']} نقطة').join('، ');
-  }
-  if (key.endsWith('_at') || key == 'created_at' || key == 'updated_at') {
-    return _formatAdminDate(value);
-  }
-  if (key == 'role' || key == 'actor_role') return _roleLabel(value.toString());
-  if (key == 'status' || key == 'processing_status') {
-    const statuses = {
-      'pending': 'قيد الانتظار',
-      'processing': 'قيد المعالجة',
-      'completed': 'مكتمل',
-      'approved': 'مقبول',
-      'rejected': 'مرفوض',
-      'active': 'نشط',
-      'inactive': 'غير نشط',
-      'credited': 'تمت إضافة المكافأة',
-      'duplicate': 'عملية مكررة',
-      'daily_limit_exceeded': 'تم بلوغ الحد اليومي',
-      'unknown_user': 'مستخدم غير معروف',
-      'screened_out': 'لم يجتز التأهيل',
-      'reversal_pending_review': 'مراجعة استرداد معلقة',
-      'failed': 'فشل',
-      'cancelled': 'ملغى',
-      'canceled': 'ملغى',
-    };
-    return statuses[value.toString()] ?? value.toString();
-  }
-  if (value is bool) return value ? 'نعم' : 'لا';
-  return value.toString();
-}
-
-String _fieldLabel(String k) {
-  const labels={
-    'id':'المعرّف الداخلي','public_id':'معرّف المستخدم','username':'اسم المستخدم','user_id':'معرّف المستخدم الداخلي','display_name':'اسم العرض','phone':'الهاتف',
-    'preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
-    'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث',
-    'status':'الحالة','title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة',
-    'reward_points':'المكافأة بالنقاط','task_config':'شروط الإنجاز','reward_tiers':'المكافآت المتدرجة','max_participants':'الحد الأقصى للمشاركين','paused_at':'تاريخ الإيقاف','is_active':'نشط','available_points':'النقاط المتاحة',
-    'reserved_points':'النقاط المحجوزة','points':'النقاط','transaction_type':'نوع المعاملة',
-    'description':'الوصف','operator':'شركة الاتصالات','phone_number':'رقم الهاتف',
-    'amount_mad':'المبلغ بالدرهم','points_reserved':'النقاط المحجوزة','admin_note':'ملاحظة المشرف',
-    'processed_at':'تاريخ المعالجة','inviter_id':'صاحب الإحالة','invitee_id':'المستخدم المحال',
-    'subject':'الموضوع','message':'الرسالة','admin_reply':'رد الدعم','role':'الصلاحية',
-    'offer_name':'اسم العرض','offer_id':'معرّف العرض','transaction_id':'معرّف المعاملة',
-    'currency_amount':'قيمة العرض','currency_name':'العملة','payout_usd':'العائد بالدولار',
-    'processing_status':'حالة المعالجة','goal_id':'معرّف الهدف','click_id':'معرّف النقرة',
-    'reward':'المكافأة','country':'الدولة','actor_user_id':'منفذ العملية','actor_role':'دور المنفذ',
-    'action':'العملية','target_type':'نوع العنصر','target_id':'معرّف العنصر','details':'تفاصيل',
-    'read_at':'تاريخ القراءة','email':'البريد الإلكتروني','campaign_id':'معرّف الحملة',
-    'campaign_name':'اسم الحملة','event_type':'نوع الحدث','amount_usd':'المبلغ بالدولار',
-    'amount_local':'المبلغ بالعملة المحلية','app_share_points':'حصة التطبيق بالنقاط',
-    'provider_key':'مزود العروض','is_enabled':'حالة الإظهار','updated_by':'آخر من عدّل',
-    'last_seen_at':'آخر ظهور','payout_type':'نوع المكافأة','review_period_hours':'مدة المراجعة',
-    'conversion':'شرط إتمام العرض','daily_cap':'الحد اليومي','offer_rank':'ترتيب العرض',
-  };
-  return labels[k]??k;
-}
-
-
-class OfferProviderSettingsPage extends StatefulWidget {
-  const OfferProviderSettingsPage({super.key, required this.role});
-  final String role;
-
-  @override
-  State<OfferProviderSettingsPage> createState() => _OfferProviderSettingsPageState();
-}
-
-class _OfferProviderSettingsPageState extends State<OfferProviderSettingsPage> {
-  static const providers = <String, String>{
-    'offerwall': 'Offerwall',
-    'cpx_research': 'CPX Research',
-    'cpalead': 'CPAlead',
-    'tplayad': 'TPlayAd',
-  };
-  late Future<List<Map<String, dynamic>>> future;
-  final Set<String> saving = {};
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  void load() {
-    future = Supabase.instance.client
-        .from('offer_provider_settings')
-        .select('provider_key,title_ar,is_enabled,updated_at')
-        .order('provider_key')
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-  }
-
-  Future<void> updateProvider(String key, bool enabled) async {
-    if (saving.contains(key)) return;
-    setState(() => saving.add(key));
-    try {
-      await Supabase.instance.client.rpc('admin_update_offer_provider', params: {
-        'p_provider_key': key,
-        'p_is_enabled': enabled,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(enabled ? 'تم إظهار بطاقة $key.' : 'تم إخفاء بطاقة $key.'),
-      ));
-      setState(load);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر حفظ الإعداد. تحقق من صلاحيات الحساب والاتصال.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => saving.remove(key));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!{'owner', 'admin'}.contains(widget.role)) {
-      return const Center(child: Text('لا تملك صلاحية تعديل بطاقات العروض.'));
-    }
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return ErrorPanel(
-            title: 'تعذر تحميل إعدادات بطاقات العروض',
-            error: snapshot.error.toString(),
-            onRetry: () => setState(load),
-          );
-        }
-        final rows = {for (final row in snapshot.data ?? <Map<String, dynamic>>[])
-          row['provider_key'].toString(): row};
-        return RefreshIndicator(
-          onRefresh: () async => setState(load),
-          child: ListView(
-            padding: const EdgeInsets.all(14),
-            children: [
-              const Card(child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'يمكنك إظهار البطاقة أو إخفاؤها من تطبيق Reward. يتغير العرض بعد تحديث صفحة المهام لدى المستخدم.',
-                ),
-              )),
-              ...providers.entries.map((entry) {
-                final row = rows[entry.key];
-                final enabled = row?['is_enabled'] == true;
-                final busy = saving.contains(entry.key);
-                return Card(
-                  child: SwitchListTile(
-                    value: enabled,
-                    onChanged: row == null || busy
-                        ? null
-                        : (value) => updateProvider(entry.key, value),
-                    secondary: busy
-                        ? const SizedBox(width: 22, height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(enabled ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    title: Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(enabled ? 'ظاهرة للمستخدمين' : 'مخفية عن المستخدمين'),
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-
-class RiskCenterPage extends StatelessWidget {
-  const RiskCenterPage({super.key});
-
-  Future<Map<String, dynamic>> _load() async {
-    final value = await Supabase.instance.client.rpc('admin_risk_signals');
-    return Map<String, dynamic>.from(value as Map);
-  }
-
-  String _date(dynamic value) {
-    final date = DateTime.tryParse(value?.toString() ?? '');
-    if (date == null) return 'وقت غير متاح';
-    final local = date.toLocal();
-    return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}  ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _load(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('تعذر تحميل مؤشرات المخاطر. تأكد من صلاحية owner أو admin.\n${snapshot.error}',
-              textAlign: TextAlign.center),
-          ));
-        }
-        final data = snapshot.data ?? {};
-        final items = List<Map<String, dynamic>>.from(data['items'] as List? ?? const []);
-        final total = data['total'] ?? items.length;
-        return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF17243A), Color(0xFF304B70)],
-                    begin: Alignment.topRight, end: Alignment.bottomLeft),
-                  borderRadius: BorderRadius.circular(20)),
-                child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.shield_moon_outlined, color: Color(0xFFE7C77A), size: 30),
-                  SizedBox(height: 10),
-                  Text('مركز مراقبة وحماية Reward',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 6),
-                  Text('مؤشرات تستحق المراجعة البشرية؛ لا يتم حظر أي مستخدم تلقائيًا.',
-                    style: TextStyle(color: Colors.white70, height: 1.5)),
-                ]),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                elevation: 0,
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFFFF1D8),
-                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFB87916))),
-                  title: const Text('إشارات تحتاج إلى مراجعة'),
-                  subtitle: const Text('آخر 7 أيام • آخر 100 إشارة'),
-                  trailing: Text('$total',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (items.isEmpty)
-                const Card(elevation: 0, child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Column(children: [
-                    Icon(Icons.verified_user_outlined, size: 38, color: Color(0xFF16856A)),
-                    SizedBox(height: 8),
-                    Text('لا توجد إشارات مطابقة حاليًا',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                    SizedBox(height: 4),
-                    Text('هذا لا يثبت خلو جميع الحسابات من المخاطر.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54)),
-                  ]),
-                ))
-              else
-                ...items.map((item) {
-                  final userId = item['user_id']?.toString() ?? 'غير معروف';
-                  final shortId = userId.length > 12 ? userId.substring(0, 8) : userId;
-                  final status = item['processing_status']?.toString() ?? 'غير محدد';
-                  final points = item['points']?.toString() ?? '—';
-                  return Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Icon(Icons.flag_outlined, color: Color(0xFFB87916)),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(item['reason']?.toString() ?? 'إشارة للمراجعة',
-                            style: const TextStyle(fontWeight: FontWeight.bold))),
-                          Text(item['provider']?.toString() ?? '',
-                            style: const TextStyle(color: Color(0xFF52627A), fontSize: 12)),
-                        ]),
-                        const SizedBox(height: 9),
-                        Text('المستخدم: $shortId'),
-                        Text('الحالة: $status  •  النقاط: $points'),
-                        Text('الوقت: ${_date(item['created_at'])}',
-                          style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                        if (item['recent_count'] != null)
-                          Text('عدد العمليات في النافذة الزمنية: ${item['recent_count']}',
-                            style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                      ]),
-                    ),
-                  );
-                }),
-              const SizedBox(height: 10),
-              const Text('قد تكون بعض الإشارات نشاطًا مشروعًا. راجع تفاصيل الحساب وسجل عملياته قبل اتخاذ أي إجراء.',
-                style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
-            ],
-          );
-      },
-    );
-  }
-}
- + _n({'v': value}, 'v').toStringAsFixed(4);
-
-  Widget _heading(String title, {String? subtitle}) => Padding(
+  Widget heading(String title, {String? subtitle}) => Padding(
     padding: const EdgeInsets.only(top: 18, bottom: 9),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
       if (subtitle != null) ...[
         const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(color: _muted, fontSize: 11, height: 1.35)),
+        Text(subtitle, style: const TextStyle(color: muted, fontSize: 11, height: 1.35)),
       ],
     ]),
   );
 
-  Widget _metric(String title, dynamic value, IconData icon, Color accent, {String suffix = ''}) =>
+  Widget metric(String title, dynamic value, IconData icon, Color accent, {String suffix = ''}) =>
     Container(
       width: (MediaQuery.sizeOf(context).width - 46) / 2,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF34445B))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, color: accent, size: 20), const SizedBox(height: 8),
-        Text('${_count(value)}$suffix', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+        Text('${count(value)}$suffix', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
           maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 3),
-        Text(title, style: const TextStyle(color: _muted, fontSize: 11, height: 1.3)),
+        Text(title, style: const TextStyle(color: muted, fontSize: 11, height: 1.3)),
       ]),
     );
 
-  Widget _providerValue(String label, num value) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Text('$label: ', style: const TextStyle(color: _muted, fontSize: 10)),
-    Text(_count(value), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+  Widget providerValue(String label, num value) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Text('$label: ', style: const TextStyle(color: muted, fontSize: 10)),
+    Text(count(value), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
   ]);
 
-  Widget _providerCard(Map<String, dynamic> row) => Container(
+  Widget providerCard(Map<String, dynamic> row) => Container(
     margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(13),
+    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(13),
       border: Border.all(color: const Color(0xFF34445B))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Icon(Icons.hub_outlined, color: _blue, size: 19), const SizedBox(width: 8),
+        const Icon(Icons.hub_outlined, color: blue, size: 19), const SizedBox(width: 8),
         Expanded(child: Text(row['provider']?.toString() ?? 'مزود',
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-        Text(_usd(row['gross_usd']), style: const TextStyle(color: _green, fontWeight: FontWeight.w800)),
+        Text(usd(row['gross_usd']), style: const TextStyle(color: green, fontWeight: FontWeight.w800)),
       ]),
       const SizedBox(height: 10),
       Wrap(spacing: 16, runSpacing: 7, children: [
-        _providerValue('الأحداث', _n(row, 'events')),
-        _providerValue('المكتمل', _n(row, 'completed')),
-        _providerValue('المرفوض', _n(row, 'rejected')),
-        _providerValue('نقاط المستخدم', _n(row, 'user_points')),
-        _providerValue('حصة التطبيق بالنقاط', _n(row, 'app_share_points')),
+        providerValue('الأحداث', n(row, 'events')),
+        providerValue('المكتمل', n(row, 'completed')),
+        providerValue('المرفوض', n(row, 'rejected')),
+        providerValue('نقاط المستخدم', n(row, 'user_points')),
+        providerValue('حصة التطبيق بالنقاط', n(row, 'app_share_points')),
       ]),
     ]),
   );
 
-  Widget _dailyChart(List<dynamic> raw) {
+  Widget dailyChart(List<dynamic> raw) {
     final rows = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
     final visible = rows.length > 14 ? rows.sublist(rows.length - 14) : rows;
     if (visible.isEmpty) return Container(height: 130, alignment: Alignment.center,
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14)),
-      child: const Text('لا توجد إيرادات مكتملة في هذه الفترة', style: TextStyle(color: _muted)));
-    final values = visible.map((e) => _n(e, 'gross_usd').toDouble()).toList();
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
+      child: const Text('لا توجد إيرادات مكتملة في هذه الفترة', style: TextStyle(color: muted)));
+    final values = visible.map((e) => n(e, 'gross_usd').toDouble()).toList();
     final labels = visible.map((e) {
       final date = DateTime.tryParse(e['day']?.toString() ?? '');
       if (date == null) return '';
@@ -2372,19 +1897,19 @@ class RiskCenterPage extends StatelessWidget {
     }).toList();
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF34445B))),
       child: Column(children: [
         SizedBox(height: 138, width: double.infinity,
           child: LayoutBuilder(builder: (context, constraints) => CustomPaint(
             size: Size(constraints.maxWidth, 138),
-            painter: _AnalyticsBarsPainter(values: values, color: _blue),
+            painter: _AnalyticsBarsPainter(values: values, color: blue),
           ))),
         const SizedBox(height: 5),
         Row(children: [
           for (var i = 0; i < labels.length; i++)
             Expanded(child: Text(labels[i], textAlign: TextAlign.center, maxLines: 1,
-              overflow: TextOverflow.clip, style: const TextStyle(color: _muted, fontSize: 8))),
+              overflow: TextOverflow.clip, style: const TextStyle(color: muted, fontSize: 8))),
         ]),
       ]),
     );
@@ -2392,21 +1917,21 @@ class RiskCenterPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: _background,
+    color: bg,
     child: FutureBuilder<Map<String, dynamic>>(
-      future: _future,
+      future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData)
           return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(22),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.query_stats_outlined, color: _yellow, size: 42),
+            const Icon(Icons.query_stats_outlined, color: yellow, size: 42),
             const SizedBox(height: 10),
             const Text('تعذر تحميل مركز الإحصائيات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
             const SizedBox(height: 6),
-            const Text('تحقق من الاتصال وصلاحيات الحساب ثم أعد المحاولة.', textAlign: TextAlign.center, style: TextStyle(color: _muted)),
+            const Text('تحقق من الاتصال وصلاحيات الحساب ثم أعد المحاولة.', textAlign: TextAlign.center, style: TextStyle(color: muted)),
             const SizedBox(height: 12),
-            FilledButton.icon(onPressed: _reload, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
+            FilledButton.icon(onPressed: reload, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
           ]),
         ));
         final data = snapshot.data ?? <String, dynamic>{};
@@ -2420,21 +1945,21 @@ class RiskCenterPage extends StatelessWidget {
         final daily = data['daily'] is List ? data['daily'] as List : <dynamic>[];
 
         return RefreshIndicator(
-          onRefresh: () async => _reload(),
+          onRefresh: () async => reload(),
           child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 26), children: [
             Row(children: [
               const Expanded(child: Text('مركز الإحصائيات', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900))),
-              IconButton(onPressed: _reload, icon: const Icon(Icons.refresh, color: _blue), tooltip: 'تحديث الإحصائيات'),
+              IconButton(onPressed: reload, icon: const Icon(Icons.refresh, color: blue), tooltip: 'تحديث الإحصائيات'),
             ]),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(12),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFF34445B))),
               child: Row(children: [
-                const Icon(Icons.calendar_month_outlined, color: _blue, size: 19), const SizedBox(width: 9),
+                const Icon(Icons.calendar_month_outlined, color: blue, size: 19), const SizedBox(width: 9),
                 Expanded(child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-                  value: _range, isExpanded: true, dropdownColor: _panel,
+                  value: range, isExpanded: true, dropdownColor: panel,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   items: const [
                     DropdownMenuItem(value: 'today', child: Text('اليوم')),
@@ -2448,1025 +1973,73 @@ class RiskCenterPage extends StatelessWidget {
                   ],
                   onChanged: (value) {
                     if (value == null) return;
-                    if (value == 'custom') { _pickRange(); }
-                    else { setState(() { _range = value; _future = _fetch(); }); }
+                    if (value == 'custom') { pickRange(); }
+                    else { setState(() { range = value; future = fetch(); }); }
                   },
                 ))),
-                if (_range == 'custom') IconButton(onPressed: _pickRange,
-                  icon: const Icon(Icons.edit_calendar, color: _blue)),
+                if (range == 'custom') IconButton(onPressed: pickRange,
+                  icon: const Icon(Icons.edit_calendar, color: blue)),
               ]),
             ),
-            if (_range == 'custom' && _customRange != null)
+            if (range == 'custom' && customRange != null)
               Padding(padding: const EdgeInsets.only(top: 6),
-                child: Text('${_customRange!.start.year}/${_customRange!.start.month}/${_customRange!.start.day} — ${_customRange!.end.year}/${_customRange!.end.month}/${_customRange!.end.day}',
-                  style: const TextStyle(color: _muted, fontSize: 11))),
-            _heading('نظرة عامة على المستخدمين'),
+                child: Text('${customRange!.start.year}/${customRange!.start.month}/${customRange!.start.day} — ${customRange!.end.year}/${customRange!.end.month}/${customRange!.end.day}',
+                  style: const TextStyle(color: muted, fontSize: 11))),
+            heading('نظرة عامة على المستخدمين'),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              _metric('إجمالي المستخدمين', _n(users, 'total'), Icons.people_outline, _blue),
-              _metric('مستخدمون جدد في الفترة', _n(users, 'new'), Icons.person_add_alt, _green),
-              _metric('نشطون خلال الفترة', _n(users, 'active_period'), Icons.bolt_outlined, _yellow),
-              _metric('النشطون يومياً عند نهاية الفترة', _n(users, 'dau_at_end'), Icons.today_outlined, _purple),
-              _metric('النشطون خلال 30 يوماً', _n(users, 'mau_at_end'), Icons.calendar_view_month, _blue),
-              _metric('غير نشطين لأكثر من 30 يوماً', _n(users, 'inactive_30d'), Icons.person_off_outlined, _yellow),
-              _metric('حسابات موثقة', _n(users, 'verified'), Icons.verified_user_outlined, _green),
-              _metric('طلبات توثيق معلقة', _n(users, 'verification_pending'), Icons.pending_actions, _yellow),
+              metric('إجمالي المستخدمين', n(users, 'total'), Icons.people_outline, blue),
+              metric('مستخدمون جدد في الفترة', n(users, 'new'), Icons.person_add_alt_1, green),
+              metric('نشطون خلال الفترة', n(users, 'active_period'), Icons.bolt_outlined, yellow),
+              metric('النشطون يومياً عند نهاية الفترة', n(users, 'dau_at_end'), Icons.today_outlined, purple),
+              metric('النشطون خلال 30 يوماً', n(users, 'mau_at_end'), Icons.calendar_view_month, blue),
+              metric('غير نشطين لأكثر من 30 يوماً', n(users, 'inactive_30d'), Icons.person_off_outlined, yellow),
+              metric('حسابات موثقة', n(users, 'verified'), Icons.verified_user_outlined, green),
+              metric('طلبات توثيق معلقة', n(users, 'verification_pending'), Icons.pending_actions, yellow),
             ]),
-            _heading('الملخص المالي', subtitle: 'الإيرادات بالدولار تُحتسب من أحداث المزودين المكتملة فقط، مع استبعاد أحداث الاختبار. حصة التطبيق تُجمع من المزودين الذين يسجلونها؛ TPlayAd لا يحفظ هذا الحقل منفصلاً.'),
+            heading('الملخص المالي', subtitle: 'الإيرادات بالدولار تُحتسب من أحداث المزودين المكتملة فقط، مع استبعاد أحداث الاختبار. حصة التطبيق تُجمع من المزودين الذين يسجلونها؛ TPlayAd لا يحفظ هذا الحقل منفصلاً.'),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              _metric('إيرادات المزودين المكتملة', _n(finance, 'gross_usd'), Icons.attach_money, _green, suffix: ' \
-  const FinanceReportPage({super.key});
-  @override
-  State<FinanceReportPage> createState() => _FinanceReportPageState();
-}
-
-class _FinanceReportPageState extends State<FinanceReportPage> {
-  late Future<List<Map<String, dynamic>>> future;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  void load() {
-    future = Supabase.instance.client
-        .from('wallet_transactions')
-        .select('points,transaction_type,description,created_at')
-        .order('created_at', ascending: false)
-        .limit(500)
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: future,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.hasError) {
-        return ErrorPanel(
-          title: 'تعذر تحميل التقرير المالي',
-          error: 'تحقق من الاتصال والصلاحيات ثم أعد المحاولة.',
-          onRetry: () => setState(load),
-        );
-      }
-      final rows = snapshot.data ?? [];
-      double plus = 0, minus = 0;
-      for (final row in rows) {
-        final points = (row['points'] as num?)?.toDouble() ?? 0;
-        if (points >= 0) { plus += points; } else { minus += points.abs(); }
-      }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('الملخص المالي',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          const Text(
-            'ملخص حركات النقاط المسجلة. يعرض آخر 500 حركة فقط، ولا يُعد كشفاً محاسبياً كاملاً.',
-            style: TextStyle(color: Color(0xFF68758A), height: 1.4)),
-          const SizedBox(height: 14),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            FinanceMetric(title: 'إجمالي الإضافات', value: plus, icon: Icons.trending_up),
-            FinanceMetric(title: 'إجمالي الخصومات', value: minus, icon: Icons.trending_down),
-            FinanceMetric(title: 'صافي الحركة', value: plus - minus, icon: Icons.account_balance),
-          ]),
-          const SizedBox(height: 20),
-          Text('أحدث الحركات (' + rows.length.toString() + ')',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          const SizedBox(height: 8),
-          if (rows.isEmpty)
-            const Card(child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text('لا توجد حركات مالية مسجلة حتى الآن.',
-                textAlign: TextAlign.center),
-            )),
-          ...rows.take(50).map((row) {
-            final points = (row['points'] as num?)?.toDouble() ?? 0;
-            final positive = points >= 0;
-            return Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: positive
-                      ? const Color(0xFFEAF7EF) : const Color(0xFFFFF0ED),
-                  child: Icon(
-                    positive ? Icons.add_rounded : Icons.remove_rounded,
-                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
-                  ),
-                ),
-                title: Text(_transactionTypeLabel(row['transaction_type']?.toString()),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  (row['description']?.toString().trim().isNotEmpty ?? false)
-                      ? row['description'].toString()
-                      : _formatAdminDate(row['created_at']),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Text(
-                  (positive ? '+' : '') + points.toStringAsFixed(0),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
-      );
-    },
-  );
-}
-
-String _transactionTypeLabel(String? type) {
-  const labels = {
-    'task_reward': 'مكافأة مهمة',
-    'referral_reward': 'مكافأة إحالة',
-    'daily_reward': 'مكافأة يومية',
-    'topup_reserve': 'حجز رصيد للتعبئة',
-    'topup_refund': 'إرجاع رصيد التعبئة',
-    'topup_completed': 'إتمام طلب التعبئة',
-    'admin_adjustment': 'تسوية إدارية',
-    'offerwall_reward': 'مكافأة Offerwall',
-    'tplayad_reward': 'مكافأة TPlayAd',
-    'cpx_research_reward': 'مكافأة CPX Research',
-    'cpa_lead_reward': 'مكافأة CPAlead',
-    'store_redemption': 'استبدال من المتجر',
-    'store_refund': 'إرجاع من المتجر',
-  };
-  if (type == null || type.isEmpty) return 'حركة مالية';
-  return labels[type] ?? type.replaceAll('_', ' ');
-}
-
-class FinanceMetric extends StatelessWidget {
-  const FinanceMetric({super.key,required this.title,required this.value,required this.icon});
-  final String title; final double value; final IconData icon;
-  @override
-  Widget build(BuildContext context)=>SizedBox(width:(MediaQuery.sizeOf(context).width-42)/2,
-    child:Card(elevation:0,child:Padding(padding:const EdgeInsets.all(14),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Icon(icon,color:const Color(0xFF4F7CFF)),const SizedBox(height:8),Text(title),
-        Text(value.toStringAsFixed(0),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
-      ]))));
-}
-
-class ErrorPanel extends StatelessWidget {
-  const ErrorPanel({super.key,required this.title,required this.error,required this.onRetry});
-  final String title,error; final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context)=>Center(child:Padding(padding:const EdgeInsets.all(22),
-    child:Column(mainAxisSize:MainAxisSize.min,children:[
-      const Icon(Icons.lock_outline,size:42,color:Color(0xFFB54708)),
-      Text(title,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-      const SizedBox(height:8),Text(error,textAlign:TextAlign.center),
-      OutlinedButton.icon(onPressed:onRetry,icon:const Icon(Icons.refresh),label:const Text('إعادة المحاولة')),
-    ])));
-}
-
-class StaticAdminPage extends StatelessWidget {
-  const StaticAdminPage({super.key,required this.section,required this.role});
-  final AdminSection section; final String role;
-  @override
-  Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
-    Icon(section.icon,size:44,color:const Color(0xFF4F7CFF)),const SizedBox(height:12),
-    Text(section.title,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-    const Card(child:Padding(padding:EdgeInsets.all(16),child:Text(
-      'تُدار إعدادات التطبيق الحساسة من خلال الخادم. لا توجد إعدادات إضافية مفعّلة هنا حالياً.',textAlign:TextAlign.center))),
-    Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('حساب المشرف'),subtitle:Text('الدور الحالي: $role'))),
-  ]);
-}
-
-
-String _displayAdminValue(String key, dynamic value) {
-  if (value == null) return '—';
-  if (key == 'task_config' && value is Map) {
-    const labels = {
-      'tasks': 'إكمال مهام',
-      'referrals': 'إحالة أصدقاء',
-      'friend_tasks': 'إنجازات الأصدقاء',
-      'daily': 'مهمة دورية',
-      'manual': 'إثبات يدوي',
-    };
-    final type = labels[value['condition_type']] ?? value['condition_type']?.toString() ?? '—';
-    final threshold = value['threshold'];
-    final friends = value['friend_count'];
-    return [type, if (threshold != null && threshold != 0) 'العدد: $threshold', if (friends != null && friends != 0) 'الأصدقاء: $friends'].join(' • ');
-  }
-  if (key == 'reward_tiers' && value is List) {
-    return value.map((tier) => 'عند ${tier['threshold']}: ${tier['points']} نقطة').join('، ');
-  }
-  if (key.endsWith('_at') || key == 'created_at' || key == 'updated_at') {
-    return _formatAdminDate(value);
-  }
-  if (key == 'role' || key == 'actor_role') return _roleLabel(value.toString());
-  if (key == 'status' || key == 'processing_status') {
-    const statuses = {
-      'pending': 'قيد الانتظار',
-      'processing': 'قيد المعالجة',
-      'completed': 'مكتمل',
-      'approved': 'مقبول',
-      'rejected': 'مرفوض',
-      'active': 'نشط',
-      'inactive': 'غير نشط',
-      'credited': 'تمت إضافة المكافأة',
-      'duplicate': 'عملية مكررة',
-      'daily_limit_exceeded': 'تم بلوغ الحد اليومي',
-      'unknown_user': 'مستخدم غير معروف',
-      'screened_out': 'لم يجتز التأهيل',
-      'reversal_pending_review': 'مراجعة استرداد معلقة',
-      'failed': 'فشل',
-      'cancelled': 'ملغى',
-      'canceled': 'ملغى',
-    };
-    return statuses[value.toString()] ?? value.toString();
-  }
-  if (value is bool) return value ? 'نعم' : 'لا';
-  return value.toString();
-}
-
-String _fieldLabel(String k) {
-  const labels={
-    'id':'المعرّف الداخلي','public_id':'معرّف المستخدم','username':'اسم المستخدم','user_id':'معرّف المستخدم الداخلي','display_name':'اسم العرض','phone':'الهاتف',
-    'preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
-    'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث',
-    'status':'الحالة','title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة',
-    'reward_points':'المكافأة بالنقاط','task_config':'شروط الإنجاز','reward_tiers':'المكافآت المتدرجة','max_participants':'الحد الأقصى للمشاركين','paused_at':'تاريخ الإيقاف','is_active':'نشط','available_points':'النقاط المتاحة',
-    'reserved_points':'النقاط المحجوزة','points':'النقاط','transaction_type':'نوع المعاملة',
-    'description':'الوصف','operator':'شركة الاتصالات','phone_number':'رقم الهاتف',
-    'amount_mad':'المبلغ بالدرهم','points_reserved':'النقاط المحجوزة','admin_note':'ملاحظة المشرف',
-    'processed_at':'تاريخ المعالجة','inviter_id':'صاحب الإحالة','invitee_id':'المستخدم المحال',
-    'subject':'الموضوع','message':'الرسالة','admin_reply':'رد الدعم','role':'الصلاحية',
-    'offer_name':'اسم العرض','offer_id':'معرّف العرض','transaction_id':'معرّف المعاملة',
-    'currency_amount':'قيمة العرض','currency_name':'العملة','payout_usd':'العائد بالدولار',
-    'processing_status':'حالة المعالجة','goal_id':'معرّف الهدف','click_id':'معرّف النقرة',
-    'reward':'المكافأة','country':'الدولة','actor_user_id':'منفذ العملية','actor_role':'دور المنفذ',
-    'action':'العملية','target_type':'نوع العنصر','target_id':'معرّف العنصر','details':'تفاصيل',
-    'read_at':'تاريخ القراءة','email':'البريد الإلكتروني','campaign_id':'معرّف الحملة',
-    'campaign_name':'اسم الحملة','event_type':'نوع الحدث','amount_usd':'المبلغ بالدولار',
-    'amount_local':'المبلغ بالعملة المحلية','app_share_points':'حصة التطبيق بالنقاط',
-    'provider_key':'مزود العروض','is_enabled':'حالة الإظهار','updated_by':'آخر من عدّل',
-    'last_seen_at':'آخر ظهور','payout_type':'نوع المكافأة','review_period_hours':'مدة المراجعة',
-    'conversion':'شرط إتمام العرض','daily_cap':'الحد اليومي','offer_rank':'ترتيب العرض',
-  };
-  return labels[k]??k;
-}
-
-
-class OfferProviderSettingsPage extends StatefulWidget {
-  const OfferProviderSettingsPage({super.key, required this.role});
-  final String role;
-
-  @override
-  State<OfferProviderSettingsPage> createState() => _OfferProviderSettingsPageState();
-}
-
-class _OfferProviderSettingsPageState extends State<OfferProviderSettingsPage> {
-  static const providers = <String, String>{
-    'offerwall': 'Offerwall',
-    'cpx_research': 'CPX Research',
-    'cpalead': 'CPAlead',
-    'tplayad': 'TPlayAd',
-  };
-  late Future<List<Map<String, dynamic>>> future;
-  final Set<String> saving = {};
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  void load() {
-    future = Supabase.instance.client
-        .from('offer_provider_settings')
-        .select('provider_key,title_ar,is_enabled,updated_at')
-        .order('provider_key')
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-  }
-
-  Future<void> updateProvider(String key, bool enabled) async {
-    if (saving.contains(key)) return;
-    setState(() => saving.add(key));
-    try {
-      await Supabase.instance.client.rpc('admin_update_offer_provider', params: {
-        'p_provider_key': key,
-        'p_is_enabled': enabled,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(enabled ? 'تم إظهار بطاقة $key.' : 'تم إخفاء بطاقة $key.'),
-      ));
-      setState(load);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر حفظ الإعداد. تحقق من صلاحيات الحساب والاتصال.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => saving.remove(key));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!{'owner', 'admin'}.contains(widget.role)) {
-      return const Center(child: Text('لا تملك صلاحية تعديل بطاقات العروض.'));
-    }
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return ErrorPanel(
-            title: 'تعذر تحميل إعدادات بطاقات العروض',
-            error: snapshot.error.toString(),
-            onRetry: () => setState(load),
-          );
-        }
-        final rows = {for (final row in snapshot.data ?? <Map<String, dynamic>>[])
-          row['provider_key'].toString(): row};
-        return RefreshIndicator(
-          onRefresh: () async => setState(load),
-          child: ListView(
-            padding: const EdgeInsets.all(14),
-            children: [
-              const Card(child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'يمكنك إظهار البطاقة أو إخفاؤها من تطبيق Reward. يتغير العرض بعد تحديث صفحة المهام لدى المستخدم.',
-                ),
-              )),
-              ...providers.entries.map((entry) {
-                final row = rows[entry.key];
-                final enabled = row?['is_enabled'] == true;
-                final busy = saving.contains(entry.key);
-                return Card(
-                  child: SwitchListTile(
-                    value: enabled,
-                    onChanged: row == null || busy
-                        ? null
-                        : (value) => updateProvider(entry.key, value),
-                    secondary: busy
-                        ? const SizedBox(width: 22, height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(enabled ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    title: Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(enabled ? 'ظاهرة للمستخدمين' : 'مخفية عن المستخدمين'),
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-
-class RiskCenterPage extends StatelessWidget {
-  const RiskCenterPage({super.key});
-
-  Future<Map<String, dynamic>> _load() async {
-    final value = await Supabase.instance.client.rpc('admin_risk_signals');
-    return Map<String, dynamic>.from(value as Map);
-  }
-
-  String _date(dynamic value) {
-    final date = DateTime.tryParse(value?.toString() ?? '');
-    if (date == null) return 'وقت غير متاح';
-    final local = date.toLocal();
-    return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}  ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _load(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('تعذر تحميل مؤشرات المخاطر. تأكد من صلاحية owner أو admin.\n${snapshot.error}',
-              textAlign: TextAlign.center),
-          ));
-        }
-        final data = snapshot.data ?? {};
-        final items = List<Map<String, dynamic>>.from(data['items'] as List? ?? const []);
-        final total = data['total'] ?? items.length;
-        return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF17243A), Color(0xFF304B70)],
-                    begin: Alignment.topRight, end: Alignment.bottomLeft),
-                  borderRadius: BorderRadius.circular(20)),
-                child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.shield_moon_outlined, color: Color(0xFFE7C77A), size: 30),
-                  SizedBox(height: 10),
-                  Text('مركز مراقبة وحماية Reward',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 6),
-                  Text('مؤشرات تستحق المراجعة البشرية؛ لا يتم حظر أي مستخدم تلقائيًا.',
-                    style: TextStyle(color: Colors.white70, height: 1.5)),
-                ]),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                elevation: 0,
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFFFF1D8),
-                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFB87916))),
-                  title: const Text('إشارات تحتاج إلى مراجعة'),
-                  subtitle: const Text('آخر 7 أيام • آخر 100 إشارة'),
-                  trailing: Text('$total',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (items.isEmpty)
-                const Card(elevation: 0, child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Column(children: [
-                    Icon(Icons.verified_user_outlined, size: 38, color: Color(0xFF16856A)),
-                    SizedBox(height: 8),
-                    Text('لا توجد إشارات مطابقة حاليًا',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                    SizedBox(height: 4),
-                    Text('هذا لا يثبت خلو جميع الحسابات من المخاطر.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54)),
-                  ]),
-                ))
-              else
-                ...items.map((item) {
-                  final userId = item['user_id']?.toString() ?? 'غير معروف';
-                  final shortId = userId.length > 12 ? userId.substring(0, 8) : userId;
-                  final status = item['processing_status']?.toString() ?? 'غير محدد';
-                  final points = item['points']?.toString() ?? '—';
-                  return Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Icon(Icons.flag_outlined, color: Color(0xFFB87916)),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(item['reason']?.toString() ?? 'إشارة للمراجعة',
-                            style: const TextStyle(fontWeight: FontWeight.bold))),
-                          Text(item['provider']?.toString() ?? '',
-                            style: const TextStyle(color: Color(0xFF52627A), fontSize: 12)),
-                        ]),
-                        const SizedBox(height: 9),
-                        Text('المستخدم: $shortId'),
-                        Text('الحالة: $status  •  النقاط: $points'),
-                        Text('الوقت: ${_date(item['created_at'])}',
-                          style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                        if (item['recent_count'] != null)
-                          Text('عدد العمليات في النافذة الزمنية: ${item['recent_count']}',
-                            style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                      ]),
-                    ),
-                  );
-                }),
-              const SizedBox(height: 10),
-              const Text('قد تكون بعض الإشارات نشاطًا مشروعًا. راجع تفاصيل الحساب وسجل عملياته قبل اتخاذ أي إجراء.',
-                style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
-            ],
-          );
-      },
-    );
-  }
-}
-),
-              _metric('نقاط مكافآت المستخدمين المسجلة', _n(finance, 'user_reward_points'), Icons.card_giftcard, _blue),
-              _metric('حصة التطبيق بالنقاط المسجلة', _n(finance, 'app_share_points_recorded'), Icons.account_balance, _purple),
-              _metric('النقاط المتاحة في المحافظ', _n(finance, 'wallet_available_points'), Icons.account_balance_wallet_outlined, _green),
-              _metric('النقاط المحجوزة في المحافظ', _n(finance, 'wallet_reserved_points'), Icons.lock_clock_outlined, _yellow),
-              _metric('متوسط الإيراد لكل مستخدم نشط', _n(finance, 'revenue_per_active_user_usd'), Icons.person_pin_circle_outlined, _blue, suffix: ' \
-  const FinanceReportPage({super.key});
-  @override
-  State<FinanceReportPage> createState() => _FinanceReportPageState();
-}
-
-class _FinanceReportPageState extends State<FinanceReportPage> {
-  late Future<List<Map<String, dynamic>>> future;
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  void load() {
-    future = Supabase.instance.client
-        .from('wallet_transactions')
-        .select('points,transaction_type,description,created_at')
-        .order('created_at', ascending: false)
-        .limit(500)
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: future,
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
-      }
-      if (snapshot.hasError) {
-        return ErrorPanel(
-          title: 'تعذر تحميل التقرير المالي',
-          error: 'تحقق من الاتصال والصلاحيات ثم أعد المحاولة.',
-          onRetry: () => setState(load),
-        );
-      }
-      final rows = snapshot.data ?? [];
-      double plus = 0, minus = 0;
-      for (final row in rows) {
-        final points = (row['points'] as num?)?.toDouble() ?? 0;
-        if (points >= 0) { plus += points; } else { minus += points.abs(); }
-      }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('الملخص المالي',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 5),
-          const Text(
-            'ملخص حركات النقاط المسجلة. يعرض آخر 500 حركة فقط، ولا يُعد كشفاً محاسبياً كاملاً.',
-            style: TextStyle(color: Color(0xFF68758A), height: 1.4)),
-          const SizedBox(height: 14),
-          Wrap(spacing: 10, runSpacing: 10, children: [
-            FinanceMetric(title: 'إجمالي الإضافات', value: plus, icon: Icons.trending_up),
-            FinanceMetric(title: 'إجمالي الخصومات', value: minus, icon: Icons.trending_down),
-            FinanceMetric(title: 'صافي الحركة', value: plus - minus, icon: Icons.account_balance),
-          ]),
-          const SizedBox(height: 20),
-          Text('أحدث الحركات (' + rows.length.toString() + ')',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-          const SizedBox(height: 8),
-          if (rows.isEmpty)
-            const Card(child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Text('لا توجد حركات مالية مسجلة حتى الآن.',
-                textAlign: TextAlign.center),
-            )),
-          ...rows.take(50).map((row) {
-            final points = (row['points'] as num?)?.toDouble() ?? 0;
-            final positive = points >= 0;
-            return Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: positive
-                      ? const Color(0xFFEAF7EF) : const Color(0xFFFFF0ED),
-                  child: Icon(
-                    positive ? Icons.add_rounded : Icons.remove_rounded,
-                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
-                  ),
-                ),
-                title: Text(_transactionTypeLabel(row['transaction_type']?.toString()),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(
-                  (row['description']?.toString().trim().isNotEmpty ?? false)
-                      ? row['description'].toString()
-                      : _formatAdminDate(row['created_at']),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Text(
-                  (positive ? '+' : '') + points.toStringAsFixed(0),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: positive ? const Color(0xFF168A4A) : const Color(0xFFB42318),
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
-      );
-    },
-  );
-}
-
-String _transactionTypeLabel(String? type) {
-  const labels = {
-    'task_reward': 'مكافأة مهمة',
-    'referral_reward': 'مكافأة إحالة',
-    'daily_reward': 'مكافأة يومية',
-    'topup_reserve': 'حجز رصيد للتعبئة',
-    'topup_refund': 'إرجاع رصيد التعبئة',
-    'topup_completed': 'إتمام طلب التعبئة',
-    'admin_adjustment': 'تسوية إدارية',
-    'offerwall_reward': 'مكافأة Offerwall',
-    'tplayad_reward': 'مكافأة TPlayAd',
-    'cpx_research_reward': 'مكافأة CPX Research',
-    'cpa_lead_reward': 'مكافأة CPAlead',
-    'store_redemption': 'استبدال من المتجر',
-    'store_refund': 'إرجاع من المتجر',
-  };
-  if (type == null || type.isEmpty) return 'حركة مالية';
-  return labels[type] ?? type.replaceAll('_', ' ');
-}
-
-class FinanceMetric extends StatelessWidget {
-  const FinanceMetric({super.key,required this.title,required this.value,required this.icon});
-  final String title; final double value; final IconData icon;
-  @override
-  Widget build(BuildContext context)=>SizedBox(width:(MediaQuery.sizeOf(context).width-42)/2,
-    child:Card(elevation:0,child:Padding(padding:const EdgeInsets.all(14),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Icon(icon,color:const Color(0xFF4F7CFF)),const SizedBox(height:8),Text(title),
-        Text(value.toStringAsFixed(0),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
-      ]))));
-}
-
-class ErrorPanel extends StatelessWidget {
-  const ErrorPanel({super.key,required this.title,required this.error,required this.onRetry});
-  final String title,error; final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context)=>Center(child:Padding(padding:const EdgeInsets.all(22),
-    child:Column(mainAxisSize:MainAxisSize.min,children:[
-      const Icon(Icons.lock_outline,size:42,color:Color(0xFFB54708)),
-      Text(title,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-      const SizedBox(height:8),Text(error,textAlign:TextAlign.center),
-      OutlinedButton.icon(onPressed:onRetry,icon:const Icon(Icons.refresh),label:const Text('إعادة المحاولة')),
-    ])));
-}
-
-class StaticAdminPage extends StatelessWidget {
-  const StaticAdminPage({super.key,required this.section,required this.role});
-  final AdminSection section; final String role;
-  @override
-  Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(18),children:[
-    Icon(section.icon,size:44,color:const Color(0xFF4F7CFF)),const SizedBox(height:12),
-    Text(section.title,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-    const Card(child:Padding(padding:EdgeInsets.all(16),child:Text(
-      'تُدار إعدادات التطبيق الحساسة من خلال الخادم. لا توجد إعدادات إضافية مفعّلة هنا حالياً.',textAlign:TextAlign.center))),
-    Card(child:ListTile(leading:const Icon(Icons.verified_user_outlined),title:const Text('حساب المشرف'),subtitle:Text('الدور الحالي: $role'))),
-  ]);
-}
-
-
-String _displayAdminValue(String key, dynamic value) {
-  if (value == null) return '—';
-  if (key == 'task_config' && value is Map) {
-    const labels = {
-      'tasks': 'إكمال مهام',
-      'referrals': 'إحالة أصدقاء',
-      'friend_tasks': 'إنجازات الأصدقاء',
-      'daily': 'مهمة دورية',
-      'manual': 'إثبات يدوي',
-    };
-    final type = labels[value['condition_type']] ?? value['condition_type']?.toString() ?? '—';
-    final threshold = value['threshold'];
-    final friends = value['friend_count'];
-    return [type, if (threshold != null && threshold != 0) 'العدد: $threshold', if (friends != null && friends != 0) 'الأصدقاء: $friends'].join(' • ');
-  }
-  if (key == 'reward_tiers' && value is List) {
-    return value.map((tier) => 'عند ${tier['threshold']}: ${tier['points']} نقطة').join('، ');
-  }
-  if (key.endsWith('_at') || key == 'created_at' || key == 'updated_at') {
-    return _formatAdminDate(value);
-  }
-  if (key == 'role' || key == 'actor_role') return _roleLabel(value.toString());
-  if (key == 'status' || key == 'processing_status') {
-    const statuses = {
-      'pending': 'قيد الانتظار',
-      'processing': 'قيد المعالجة',
-      'completed': 'مكتمل',
-      'approved': 'مقبول',
-      'rejected': 'مرفوض',
-      'active': 'نشط',
-      'inactive': 'غير نشط',
-      'credited': 'تمت إضافة المكافأة',
-      'duplicate': 'عملية مكررة',
-      'daily_limit_exceeded': 'تم بلوغ الحد اليومي',
-      'unknown_user': 'مستخدم غير معروف',
-      'screened_out': 'لم يجتز التأهيل',
-      'reversal_pending_review': 'مراجعة استرداد معلقة',
-      'failed': 'فشل',
-      'cancelled': 'ملغى',
-      'canceled': 'ملغى',
-    };
-    return statuses[value.toString()] ?? value.toString();
-  }
-  if (value is bool) return value ? 'نعم' : 'لا';
-  return value.toString();
-}
-
-String _fieldLabel(String k) {
-  const labels={
-    'id':'المعرّف الداخلي','public_id':'معرّف المستخدم','username':'اسم المستخدم','user_id':'معرّف المستخدم الداخلي','display_name':'اسم العرض','phone':'الهاتف',
-    'preferred_language':'اللغة','referral_code':'رمز الإحالة','first_name':'الاسم الأول',
-    'last_name':'اسم العائلة','created_at':'تاريخ الإنشاء','updated_at':'آخر تحديث',
-    'status':'الحالة','title_ar':'العنوان','description_ar':'الوصف','task_type':'نوع المهمة',
-    'reward_points':'المكافأة بالنقاط','task_config':'شروط الإنجاز','reward_tiers':'المكافآت المتدرجة','max_participants':'الحد الأقصى للمشاركين','paused_at':'تاريخ الإيقاف','is_active':'نشط','available_points':'النقاط المتاحة',
-    'reserved_points':'النقاط المحجوزة','points':'النقاط','transaction_type':'نوع المعاملة',
-    'description':'الوصف','operator':'شركة الاتصالات','phone_number':'رقم الهاتف',
-    'amount_mad':'المبلغ بالدرهم','points_reserved':'النقاط المحجوزة','admin_note':'ملاحظة المشرف',
-    'processed_at':'تاريخ المعالجة','inviter_id':'صاحب الإحالة','invitee_id':'المستخدم المحال',
-    'subject':'الموضوع','message':'الرسالة','admin_reply':'رد الدعم','role':'الصلاحية',
-    'offer_name':'اسم العرض','offer_id':'معرّف العرض','transaction_id':'معرّف المعاملة',
-    'currency_amount':'قيمة العرض','currency_name':'العملة','payout_usd':'العائد بالدولار',
-    'processing_status':'حالة المعالجة','goal_id':'معرّف الهدف','click_id':'معرّف النقرة',
-    'reward':'المكافأة','country':'الدولة','actor_user_id':'منفذ العملية','actor_role':'دور المنفذ',
-    'action':'العملية','target_type':'نوع العنصر','target_id':'معرّف العنصر','details':'تفاصيل',
-    'read_at':'تاريخ القراءة','email':'البريد الإلكتروني','campaign_id':'معرّف الحملة',
-    'campaign_name':'اسم الحملة','event_type':'نوع الحدث','amount_usd':'المبلغ بالدولار',
-    'amount_local':'المبلغ بالعملة المحلية','app_share_points':'حصة التطبيق بالنقاط',
-    'provider_key':'مزود العروض','is_enabled':'حالة الإظهار','updated_by':'آخر من عدّل',
-    'last_seen_at':'آخر ظهور','payout_type':'نوع المكافأة','review_period_hours':'مدة المراجعة',
-    'conversion':'شرط إتمام العرض','daily_cap':'الحد اليومي','offer_rank':'ترتيب العرض',
-  };
-  return labels[k]??k;
-}
-
-
-class OfferProviderSettingsPage extends StatefulWidget {
-  const OfferProviderSettingsPage({super.key, required this.role});
-  final String role;
-
-  @override
-  State<OfferProviderSettingsPage> createState() => _OfferProviderSettingsPageState();
-}
-
-class _OfferProviderSettingsPageState extends State<OfferProviderSettingsPage> {
-  static const providers = <String, String>{
-    'offerwall': 'Offerwall',
-    'cpx_research': 'CPX Research',
-    'cpalead': 'CPAlead',
-    'tplayad': 'TPlayAd',
-  };
-  late Future<List<Map<String, dynamic>>> future;
-  final Set<String> saving = {};
-
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  void load() {
-    future = Supabase.instance.client
-        .from('offer_provider_settings')
-        .select('provider_key,title_ar,is_enabled,updated_at')
-        .order('provider_key')
-        .then((rows) => List<Map<String, dynamic>>.from(rows));
-  }
-
-  Future<void> updateProvider(String key, bool enabled) async {
-    if (saving.contains(key)) return;
-    setState(() => saving.add(key));
-    try {
-      await Supabase.instance.client.rpc('admin_update_offer_provider', params: {
-        'p_provider_key': key,
-        'p_is_enabled': enabled,
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(enabled ? 'تم إظهار بطاقة $key.' : 'تم إخفاء بطاقة $key.'),
-      ));
-      setState(load);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر حفظ الإعداد. تحقق من صلاحيات الحساب والاتصال.')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => saving.remove(key));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!{'owner', 'admin'}.contains(widget.role)) {
-      return const Center(child: Text('لا تملك صلاحية تعديل بطاقات العروض.'));
-    }
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return ErrorPanel(
-            title: 'تعذر تحميل إعدادات بطاقات العروض',
-            error: snapshot.error.toString(),
-            onRetry: () => setState(load),
-          );
-        }
-        final rows = {for (final row in snapshot.data ?? <Map<String, dynamic>>[])
-          row['provider_key'].toString(): row};
-        return RefreshIndicator(
-          onRefresh: () async => setState(load),
-          child: ListView(
-            padding: const EdgeInsets.all(14),
-            children: [
-              const Card(child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'يمكنك إظهار البطاقة أو إخفاؤها من تطبيق Reward. يتغير العرض بعد تحديث صفحة المهام لدى المستخدم.',
-                ),
-              )),
-              ...providers.entries.map((entry) {
-                final row = rows[entry.key];
-                final enabled = row?['is_enabled'] == true;
-                final busy = saving.contains(entry.key);
-                return Card(
-                  child: SwitchListTile(
-                    value: enabled,
-                    onChanged: row == null || busy
-                        ? null
-                        : (value) => updateProvider(entry.key, value),
-                    secondary: busy
-                        ? const SizedBox(width: 22, height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(enabled ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    title: Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(enabled ? 'ظاهرة للمستخدمين' : 'مخفية عن المستخدمين'),
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-
-class RiskCenterPage extends StatelessWidget {
-  const RiskCenterPage({super.key});
-
-  Future<Map<String, dynamic>> _load() async {
-    final value = await Supabase.instance.client.rpc('admin_risk_signals');
-    return Map<String, dynamic>.from(value as Map);
-  }
-
-  String _date(dynamic value) {
-    final date = DateTime.tryParse(value?.toString() ?? '');
-    if (date == null) return 'وقت غير متاح';
-    final local = date.toLocal();
-    return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}  ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _load(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('تعذر تحميل مؤشرات المخاطر. تأكد من صلاحية owner أو admin.\n${snapshot.error}',
-              textAlign: TextAlign.center),
-          ));
-        }
-        final data = snapshot.data ?? {};
-        final items = List<Map<String, dynamic>>.from(data['items'] as List? ?? const []);
-        final total = data['total'] ?? items.length;
-        return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF17243A), Color(0xFF304B70)],
-                    begin: Alignment.topRight, end: Alignment.bottomLeft),
-                  borderRadius: BorderRadius.circular(20)),
-                child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.shield_moon_outlined, color: Color(0xFFE7C77A), size: 30),
-                  SizedBox(height: 10),
-                  Text('مركز مراقبة وحماية Reward',
-                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 6),
-                  Text('مؤشرات تستحق المراجعة البشرية؛ لا يتم حظر أي مستخدم تلقائيًا.',
-                    style: TextStyle(color: Colors.white70, height: 1.5)),
-                ]),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                elevation: 0,
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFFFF1D8),
-                    child: Icon(Icons.warning_amber_rounded, color: Color(0xFFB87916))),
-                  title: const Text('إشارات تحتاج إلى مراجعة'),
-                  subtitle: const Text('آخر 7 أيام • آخر 100 إشارة'),
-                  trailing: Text('$total',
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (items.isEmpty)
-                const Card(elevation: 0, child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Column(children: [
-                    Icon(Icons.verified_user_outlined, size: 38, color: Color(0xFF16856A)),
-                    SizedBox(height: 8),
-                    Text('لا توجد إشارات مطابقة حاليًا',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                    SizedBox(height: 4),
-                    Text('هذا لا يثبت خلو جميع الحسابات من المخاطر.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54)),
-                  ]),
-                ))
-              else
-                ...items.map((item) {
-                  final userId = item['user_id']?.toString() ?? 'غير معروف';
-                  final shortId = userId.length > 12 ? userId.substring(0, 8) : userId;
-                  final status = item['processing_status']?.toString() ?? 'غير محدد';
-                  final points = item['points']?.toString() ?? '—';
-                  return Card(
-                    elevation: 0,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          const Icon(Icons.flag_outlined, color: Color(0xFFB87916)),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(item['reason']?.toString() ?? 'إشارة للمراجعة',
-                            style: const TextStyle(fontWeight: FontWeight.bold))),
-                          Text(item['provider']?.toString() ?? '',
-                            style: const TextStyle(color: Color(0xFF52627A), fontSize: 12)),
-                        ]),
-                        const SizedBox(height: 9),
-                        Text('المستخدم: $shortId'),
-                        Text('الحالة: $status  •  النقاط: $points'),
-                        Text('الوقت: ${_date(item['created_at'])}',
-                          style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                        if (item['recent_count'] != null)
-                          Text('عدد العمليات في النافذة الزمنية: ${item['recent_count']}',
-                            style: const TextStyle(color: Colors.black54, fontSize: 12)),
-                      ]),
-                    ),
-                  );
-                }),
-              const SizedBox(height: 10),
-              const Text('قد تكون بعض الإشارات نشاطًا مشروعًا. راجع تفاصيل الحساب وسجل عملياته قبل اتخاذ أي إجراء.',
-                style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
-            ],
-          );
-      },
-    );
-  }
-}
-),
+              metric('إيرادات المزودين المكتملة', n(finance, 'gross_usd'), Icons.attach_money, green, suffix: ' \$'),
+              metric('نقاط مكافآت المستخدمين المسجلة', n(finance, 'user_reward_points'), Icons.card_giftcard, blue),
+              metric('حصة التطبيق بالنقاط المسجلة', n(finance, 'app_share_points_recorded'), Icons.account_balance, purple),
+              metric('النقاط المتاحة في المحافظ', n(finance, 'wallet_available_points'), Icons.account_balance_wallet_outlined, green),
+              metric('النقاط المحجوزة في المحافظ', n(finance, 'wallet_reserved_points'), Icons.lock_outline, yellow),
+              metric('متوسط الإيراد لكل مستخدم نشط', n(finance, 'revenue_per_active_user_usd'), Icons.person_outline, blue, suffix: ' \$'),
             ]),
-            _heading('الإيرادات حسب الأيام', subtitle: 'يعرض آخر 14 يوماً متاحاً ضمن الفترة المختارة.'),
-            _dailyChart(daily),
-            _heading('أداء شركات العروض الأربعة', subtitle: 'تظهر جميع الأحداث، بينما الإيرادات والنقاط تخص الأحداث المكتملة فقط.'),
-            if (providers.isEmpty) const Text('لا توجد أحداث في الفترة المحددة.', style: TextStyle(color: _muted))
-            else ...providers.whereType<Map>().map((e) => _providerCard(Map<String, dynamic>.from(e))),
-            _heading('المهام والإنجازات'),
+            heading('الإيرادات حسب الأيام', subtitle: 'يعرض آخر 14 يوماً متاحاً ضمن الفترة المختارة.'),
+            dailyChart(daily),
+            heading('أداء شركات العروض الأربعة', subtitle: 'تظهر جميع الأحداث، بينما الإيرادات والنقاط تخص الأحداث المكتملة فقط.'),
+            if (providers.isEmpty) const Text('لا توجد أحداث في الفترة المحددة.', style: TextStyle(color: muted))
+            else ...providers.whereType<Map>().map((e) => providerCard(Map<String, dynamic>.from(e))),
+            heading('المهام والإنجازات'),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              _metric('كل الإنجازات', _n(tasks, 'total_completions'), Icons.task_alt, _blue),
-              _metric('مقبولة', _n(tasks, 'approved'), Icons.check_circle_outline, _green),
-              _metric('قيد المراجعة', _n(tasks, 'pending'), Icons.hourglass_empty, _yellow),
-              _metric('مرفوضة', _n(tasks, 'rejected'), Icons.cancel_outlined, _purple),
+              metric('كل الإنجازات', n(tasks, 'total_completions'), Icons.task_alt, blue),
+              metric('مقبولة', n(tasks, 'approved'), Icons.check_circle_outline, green),
+              metric('قيد المراجعة', n(tasks, 'pending'), Icons.hourglass_empty, yellow),
+              metric('مرفوضة', n(tasks, 'rejected'), Icons.cancel_outlined, purple),
             ]),
-            _heading('الإحالات'),
+            heading('الإحالات'),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              _metric('إجمالي الإحالات', _n(referrals, 'total'), Icons.group_add_outlined, _blue),
-              _metric('إحالات مؤهلة', _n(referrals, 'qualified'), Icons.verified_outlined, _green),
-              _metric('إحالات تمت مكافأتها', _n(referrals, 'rewarded'), Icons.redeem_outlined, _purple),
+              metric('إجمالي الإحالات', n(referrals, 'total'), Icons.group_add_outlined, blue),
+              metric('إحالات مؤهلة', n(referrals, 'qualified'), Icons.verified_outlined, green),
+              metric('إحالات تمت مكافأتها', n(referrals, 'rewarded'), Icons.redeem_outlined, purple),
             ]),
-            _heading('متجر النقاط والاستبدالات'),
+            heading('متجر النقاط والاستبدالات'),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              _metric('طلبات الاستبدال', _n(store, 'redemptions'), Icons.storefront_outlined, _blue),
-              _metric('تم التسليم', _n(store, 'fulfilled'), Icons.local_shipping_outlined, _green),
-              _metric('قيد الانتظار', _n(store, 'pending'), Icons.pending_outlined, _yellow),
-              _metric('مرفوضة', _n(store, 'rejected'), Icons.block_outlined, _purple),
+              metric('طلبات الاستبدال', n(store, 'redemptions'), Icons.storefront_outlined, blue),
+              metric('تم التسليم', n(store, 'fulfilled'), Icons.local_shipping_outlined, green),
+              metric('قيد الانتظار', n(store, 'pending'), Icons.pending_outlined, yellow),
+              metric('مرفوضة', n(store, 'rejected'), Icons.block_outlined, purple),
             ]),
-            _heading('طلبات شحن الرصيد'),
+            heading('طلبات شحن الرصيد'),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              _metric('الطلبات', _n(topups, 'requests'), Icons.receipt_long_outlined, _blue),
-              _metric('مكتملة', _n(topups, 'completed'), Icons.check_circle_outline, _green),
-              _metric('معلقة أو قيد المعالجة', _n(topups, 'pending'), Icons.hourglass_top, _yellow),
-              _metric('قيمة الشحن المكتمل بالدرهم', _n(topups, 'amount_mad'), Icons.payments_outlined, _purple, suffix: ' MAD'),
+              metric('الطلبات', n(topups, 'requests'), Icons.receipt_long_outlined, blue),
+              metric('مكتملة', n(topups, 'completed'), Icons.check_circle_outline, green),
+              metric('معلقة أو قيد المعالجة', n(topups, 'pending'), Icons.hourglass_top, yellow),
+              metric('قيمة الشحن المكتمل بالدرهم', n(topups, 'amount_mad'), Icons.payments_outlined, purple, suffix: ' MAD'),
             ]),
             const SizedBox(height: 14),
             const Text('ملاحظة: لا يعرض هذا الإصدار نسب الاحتفاظ D1/D7/D30 أو ترتيب المستخدمين؛ يتطلب ذلك سجل نشاط تاريخياً مخصصاً حتى لا نعرض أرقاماً تقديرية.',
-              style: TextStyle(color: _muted, fontSize: 10, height: 1.4)),
+              style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
           ]),
         );
       },
