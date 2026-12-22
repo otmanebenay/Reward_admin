@@ -651,7 +651,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
   ]);
 
   String _rowTitle(Map<String,dynamic> row) {
-    for (final k in ['display_name','first_name','title_ar','subject','operator','offer_name',
+    for (final k in ['username','public_id','display_name','first_name','title_ar','subject','operator','offer_name',
       'transaction_type','description','transaction_id','click_id','role','status','phone']) {
       if (row[k] != null && row[k].toString().isNotEmpty) {
         if (k == 'username') return '@${row[k]}';
@@ -1339,6 +1339,7 @@ String _auditValueLabel(String key, dynamic value) {
     };
     return types[value.toString()] ?? value.toString();
   }
+  if (key == 'username') return '@${value.toString().replaceFirst(RegExp(r'^@'), '')}';
   if (key == 'username') return '@${value.toString().replaceFirst(RegExp(r'^@'), '')}';
   if (value is bool) return value ? 'نعم' : 'لا';
   return value.toString();
