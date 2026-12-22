@@ -3491,11 +3491,11 @@ class _AnalyticsBarsPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
     final slot = size.width / values.length;
-    final barWidth = (slot * 0.56).clamp(3.0, 20.0);
+    final barWidth = (slot * 0.56).clamp(3.0, 20.0).toDouble();
     final barPaint = Paint()..color = color;
     for (var i = 0; i < values.length; i++) {
       final ratio = maxValue <= 0 ? 0.0 : values[i] / maxValue;
-      final height = (chartHeight * ratio).clamp(2.0, chartHeight);
+      final height = (chartHeight * ratio).clamp(2.0, chartHeight).toDouble();
       final left = i * slot + (slot - barWidth) / 2;
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(left, bottom - height, barWidth, height),
         const Radius.circular(4)), barPaint);
