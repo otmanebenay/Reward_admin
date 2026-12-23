@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:math' as math;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1754,331 +1755,305 @@ class AnalyticsCenterPage extends StatefulWidget {
 }
 
 class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
-  static const bg = Color(0xFF111827);
-  static const panel = Color(0xFF263449);
-  static const muted = Color(0xFFCBD5E1);
-  static const blue = Color(0xFF60A5FA);
-  static const green = Color(0xFF34D399);
-  static const yellow = Color(0xFFFBBF24);
+  static const bg = Color(0xFF111827), panel = Color(0xFF263449);
+  static const muted = Color(0xFFCBD5E1), blue = Color(0xFF60A5FA);
+  static const green = Color(0xFF34D399), yellow = Color(0xFFFBBF24);
   static const purple = Color(0xFFC084FC);
-
-  String range = '7d';
+  static const sections = ['المستخدمون','العروض والشركات','الإحالات','المهام','التحديات','المالية','المتجر','سلوك المستخدم'];
+  static const providers = ['CPX Research','CPAlead','Offerwall.GG','TPlayAd'];
+  String range = '7d', chartType = 'أعمدة';
+  String? selectedSection;
+  bool compare = true;
   DateTimeRange? customRange;
-  late Future<Map<String, dynamic>> future;
+  late Future<Map<String,dynamic>> future;
 
   @override
-  void initState() {
-    super.initState();
-    future = fetch();
-  }
+  void initState() { super.initState(); future = fetch(); }
 
   DateTimeRange bounds() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    DateTime start;
-    DateTime end = now;
-    switch (range) {
-      case 'today': start = today; end = today.add(const Duration(days: 1)); break;
-      case 'yesterday': start = today.subtract(const Duration(days: 1)); end = today; break;
-      case '30d': start = now.subtract(const Duration(days: 30)); break;
-      case 'month': start = DateTime(now.year, now.month, 1); break;
-      case 'lastMonth': start = DateTime(now.year, now.month - 1, 1); end = DateTime(now.year, now.month, 1); break;
-      case 'year': start = DateTime(now.year, 1, 1); break;
+    final now = DateTime.now(), today = DateTime(now.year,now.month,now.day);
+    DateTime start, end = now;
+    switch(range) {
+      case 'today': start=today; end=today.add(const Duration(days:1)); break;
+      case 'yesterday': start=today.subtract(const Duration(days:1)); end=today; break;
+      case '30d': start=now.subtract(const Duration(days:30)); break;
+      case 'month': start=DateTime(now.year,now.month,1); break;
+      case 'lastMonth': start=DateTime(now.year,now.month-1,1); end=DateTime(now.year,now.month,1); break;
+      case 'year': start=DateTime(now.year,1,1); break;
       case 'custom':
-        if (customRange != null) {
-          start = DateTime(customRange!.start.year, customRange!.start.month, customRange!.start.day);
-          end = DateTime(customRange!.end.year, customRange!.end.month, customRange!.end.day).add(const Duration(days: 1));
-        } else { start = now.subtract(const Duration(days: 7)); }
+        start=customRange==null?now.subtract(const Duration(days:7)):DateTime(customRange!.start.year,customRange!.start.month,customRange!.start.day);
+        if(customRange!=null) end=DateTime(customRange!.end.year,customRange!.end.month,customRange!.end.day).add(const Duration(days:1));
         break;
-      default: start = now.subtract(const Duration(days: 7));
+      default: start=now.subtract(const Duration(days:7));
     }
-    return DateTimeRange(start: start.toUtc(), end: end.toUtc());
+    return DateTimeRange(start:start.toUtc(),end:end.toUtc());
   }
 
-  Future<Map<String, dynamic>> fetch() async {
-    final period = bounds();
-    final result = await Supabase.instance.client.rpc('admin_analytics_summary', params: {
-      'p_start': period.start.toIso8601String(),
-      'p_end': period.end.toIso8601String(),
+  Future<Map<String,dynamic>> summary(DateTimeRange period) async {
+    final v=await Supabase.instance.client.rpc('admin_analytics_summary',params:{
+      'p_start':period.start.toIso8601String(),'p_end':period.end.toIso8601String(),
     });
-    return Map<String, dynamic>.from(result as Map);
+    return Map<String,dynamic>.from(v as Map);
   }
 
-  void reload() => setState(() => future = fetch());
+  Future<Map<String,dynamic>> fetch() async {
+    final current=bounds(), duration=current.end.difference(current.start);
+    final previous=DateTimeRange(start:current.start.subtract(duration),end:current.start);
+    final values=await Future.wait([summary(current),summary(previous)]);
+    return {'current':values[0],'previous':values[1]};
+  }
 
+  void reload()=>setState(()=>future=fetch());
   Future<void> pickRange() async {
-    final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context, firstDate: DateTime(2020), lastDate: now,
-      initialDateRange: customRange ?? DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now),
-      helpText: 'اختر فترة الإحصائيات', saveText: 'تطبيق', cancelText: 'إلغاء',
-    );
-    if (picked == null || !mounted) return;
-    setState(() { customRange = picked; range = 'custom'; future = fetch(); });
+    final now=DateTime.now();
+    final picked=await showDateRangePicker(context:context,firstDate:DateTime(2020),lastDate:now,
+      initialDateRange:customRange??DateTimeRange(start:now.subtract(const Duration(days:6)),end:now),
+      helpText:'اختر فترة التحليل',saveText:'تطبيق',cancelText:'إلغاء');
+    if(picked==null||!mounted)return;
+    setState(()=>{customRange=picked;range='custom';future=fetch();});
   }
 
-  num n(dynamic map, String key) {
-    if (map is! Map) return 0;
-    final value = map[key];
-    return value is num ? value : num.tryParse(value?.toString() ?? '') ?? 0;
+  Map<String,dynamic> obj(dynamic v)=>v is Map?Map<String,dynamic>.from(v):<String,dynamic>{};
+  num val(dynamic m,String k){final v=m is Map?m[k]:null;return v is num?v:num.tryParse(v?.toString()??'')??0;}
+  String number(num v)=>v.toStringAsFixed(0);
+  String money(dynamic v)=>'\$'+val({'v':v},'v').toStringAsFixed(2);
+  List<Map<String,dynamic>> providerRows(dynamic raw) {
+    final found=<String,Map<String,dynamic>>{};
+    if(raw is List) for(final item in raw.whereType<Map>()) {final r=Map<String,dynamic>.from(item);found[r['provider']?.toString()??'']=r;}
+    return providers.map((name)=>found[name]??{'provider':name,'events':0,'completed':0,'rejected':0,'gross_usd':0,'user_points':0,'app_share_points':0}).toList();
+  }
+  num providerSum(dynamic raw,String key)=>providerRows(raw).fold<num>(0,(s,r)=>s+val(r,key));
+
+  List<Map<String,dynamic>> metrics(String section,Map<String,dynamic> data) {
+    final u=obj(data['users']), f=obj(data['finance']), t=obj(data['tasks']), r=obj(data['referrals']), s=obj(data['store']);
+    switch(section) {
+      case 'المستخدمون': return [
+        {'l':'إجمالي الحسابات','v':val(u,'total')},{'l':'النشطون خلال الفترة','v':val(u,'active_period')},
+        {'l':'الحسابات الجديدة','v':val(u,'new')},{'l':'النشطون يومياً','v':val(u,'dau_at_end')},
+        {'l':'النشطون خلال 30 يوماً','v':val(u,'mau_at_end')},{'l':'غير النشطين لأكثر من 30 يوماً','v':val(u,'inactive_30d')},
+        {'l':'الحسابات الموثقة','v':val(u,'verified')},{'l':'طلبات توثيق معلقة','v':val(u,'verification_pending')}];
+      case 'العروض والشركات': return [
+        {'l':'إجمالي المشاركات والأحداث','v':providerSum(data['providers'],'events')},
+        {'l':'التحويلات المكتملة','v':providerSum(data['providers'],'completed')},
+        {'l':'المرفوضة أو غير المكتملة','v':providerSum(data['providers'],'rejected')},
+        {'l':'الإيرادات المكتملة بالدولار','v':providerSum(data['providers'],'gross_usd'),'money':true},
+        {'l':'نقاط مكافآت المستخدمين','v':providerSum(data['providers'],'user_points')},
+        {'l':'حصة التطبيق بالنقاط','v':providerSum(data['providers'],'app_share_points')}];
+      case 'الإحالات': return [
+        {'l':'إجمالي الإحالات','v':val(r,'total')},{'l':'الإحالات الناجحة والمؤهلة','v':val(r,'qualified')},
+        {'l':'الإحالات التي صُرفت مكافآتها','v':val(r,'rewarded')}];
+      case 'المهام': return [
+        {'l':'إجمالي الإنجازات','v':val(t,'total_completions')},{'l':'إنجازات مقبولة','v':val(t,'approved')},
+        {'l':'قيد المراجعة','v':val(t,'pending')},{'l':'مرفوضة','v':val(t,'rejected')}];
+      case 'المالية': return [
+        {'l':'إيرادات المزودين المكتملة','v':val(f,'gross_usd'),'money':true},
+        {'l':'مكافآت المستخدمين بالنقاط','v':val(f,'user_reward_points')},
+        {'l':'حصة التطبيق بالنقاط المسجلة','v':val(f,'app_share_points_recorded')},
+        {'l':'النقاط المتاحة في المحافظ','v':val(f,'wallet_available_points')},
+        {'l':'النقاط المحجوزة','v':val(f,'wallet_reserved_points')},
+        {'l':'متوسط الإيراد لكل مستخدم نشط','v':val(f,'revenue_per_active_user_usd'),'money':true}];
+      case 'المتجر': return [
+        {'l':'إجمالي طلبات الاستبدال','v':val(s,'redemptions')},{'l':'طلبات قيد الانتظار','v':val(s,'pending')},
+        {'l':'تم التسليم','v':val(s,'fulfilled')},{'l':'مرفوضة','v':val(s,'rejected')}];
+      case 'سلوك المستخدم': return [
+        {'l':'نشطون خلال الفترة','v':val(u,'active_period')},{'l':'النشطون يومياً','v':val(u,'dau_at_end')},
+        {'l':'النشطون خلال 30 يوماً','v':val(u,'mau_at_end')},{'l':'غير النشطين لأكثر من 30 يوماً','v':val(u,'inactive_30d')}];
+      default:return [];
+    }
   }
 
-  String count(dynamic value) {
-    final number = value is num ? value : num.tryParse(value?.toString() ?? '') ?? 0;
-    return number.toStringAsFixed(0);
-  }
+  Widget title(String text,{String? subtitle})=>Padding(padding:const EdgeInsets.only(top:18,bottom:9),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(text,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w800)),
+    if(subtitle!=null)Padding(padding:const EdgeInsets.only(top:3),child:Text(subtitle,style:const TextStyle(color:muted,fontSize:11,height:1.4))),
+  ]));
 
-  String usd(dynamic value) => r'$' + n({'v': value}, 'v').toStringAsFixed(4);
+  Widget metricCard(String label,dynamic value,{bool isMoney=false,Color color=blue})=>Container(
+    padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Icon(Icons.analytics_outlined,color:color,size:19),const SizedBox(height:8),
+      Text(isMoney?money(value):number(value is num?value:0),style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis),
+      const SizedBox(height:4),Text(label,style:const TextStyle(color:muted,fontSize:10,height:1.3)),
+    ]));
 
-  Widget heading(String title, {String? subtitle}) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 9),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-      if (subtitle != null) ...[
-        const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(color: muted, fontSize: 11, height: 1.35)),
-      ],
-    ]),
-  );
-
-  Widget metric(String title, dynamic value, IconData icon, Color accent, {String suffix = ''}) =>
-    Container(
-      width: (MediaQuery.sizeOf(context).width - 46) / 2,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF34445B))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: accent, size: 20), const SizedBox(height: 8),
-        Text('${count(value)}$suffix', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-          maxLines: 1, overflow: TextOverflow.ellipsis),
-        const SizedBox(height: 3),
-        Text(title, style: const TextStyle(color: muted, fontSize: 11, height: 1.3)),
-      ]),
-    );
-
-  Widget providerValue(String label, num value) => Row(mainAxisSize: MainAxisSize.min, children: [
-    Text('$label: ', style: const TextStyle(color: muted, fontSize: 10)),
-    Text(count(value), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-  ]);
-
-  Widget providerCard(Map<String, dynamic> row) => Container(
-    margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(13),
-      border: Border.all(color: const Color(0xFF34445B))),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Icon(Icons.hub_outlined, color: blue, size: 19), const SizedBox(width: 8),
-        Expanded(child: Text(row['provider']?.toString() ?? 'مزود',
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
-        Text(usd(row['gross_usd']), style: const TextStyle(color: green, fontWeight: FontWeight.w800)),
-      ]),
-      const SizedBox(height: 10),
-      Wrap(spacing: 16, runSpacing: 7, children: [
-        providerValue('الأحداث', n(row, 'events')),
-        providerValue('المكتمل', n(row, 'completed')),
-        providerValue('المرفوض', n(row, 'rejected')),
-        providerValue('نقاط المستخدم', n(row, 'user_points')),
-        providerValue('حصة التطبيق بالنقاط', n(row, 'app_share_points')),
-      ]),
-    ]),
-  );
-
-  Widget dailyChart(List<dynamic> raw) {
-    final rows = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-    final visible = rows.length > 14 ? rows.sublist(rows.length - 14) : rows;
-    if (visible.isEmpty) return Container(height: 130, alignment: Alignment.center,
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
-      child: const Text('لا توجد إيرادات مكتملة في هذه الفترة', style: TextStyle(color: muted)));
-    final values = visible.map((e) => n(e, 'gross_usd').toDouble()).toList();
-    final labels = visible.map((e) {
-      final date = DateTime.tryParse(e['day']?.toString() ?? '');
-      if (date == null) return '';
-      return '${date.month}/${date.day}';
-    }).toList();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF34445B))),
-      child: Column(children: [
-        SizedBox(height: 138, width: double.infinity,
-          child: LayoutBuilder(builder: (context, constraints) => CustomPaint(
-            size: Size(constraints.maxWidth, 138),
-            painter: _AnalyticsBarsPainter(values: values, color: blue),
-          ))),
-        const SizedBox(height: 5),
-        Row(children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(child: Text(labels[i], textAlign: TextAlign.center, maxLines: 1,
-              overflow: TextOverflow.clip, style: const TextStyle(color: muted, fontSize: 8))),
+  Widget chart(List<Map<String,dynamic>> rows,{double height=175})=>Container(
+    padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF34445B))),
+    child:Column(children:[
+      SizedBox(height:height,width:double.infinity,child:CustomPaint(painter:_AnalyticsOverviewPainter(
+        values:rows.map((r)=>(r['v'] as num? ?? 0).toDouble()).toList(),type:chartType,
+        colors:const [blue,green,yellow,purple,Color(0xFFF472B6),Color(0xFF2DD4BF),Color(0xFF93C5FD),Color(0xFFFCA5A5)]))),
+      const SizedBox(height:8),Wrap(alignment:WrapAlignment.center,spacing:12,runSpacing:6,children:[
+        for(var i=0;i<rows.length;i++)Row(mainAxisSize:MainAxisSize.min,children:[
+          Container(width:8,height:8,decoration:BoxDecoration(shape:BoxShape.circle,color:const [blue,green,yellow,purple,Color(0xFFF472B6),Color(0xFF2DD4BF),Color(0xFF93C5FD),Color(0xFFFCA5A5)][i%8])),
+          const SizedBox(width:4),Text(rows[i]['l'].toString(),style:const TextStyle(color:muted,fontSize:10)),
         ]),
       ]),
-    );
+    ]));
+
+  Widget periodControl()=>Container(
+    padding:const EdgeInsets.symmetric(horizontal:10),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12)),
+    child:Row(children:[
+      const Icon(Icons.calendar_month_outlined,color:blue,size:19),const SizedBox(width:7),
+      Expanded(child:DropdownButtonHideUnderline(child:DropdownButton<String>(value:range,isExpanded:true,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),
+        items:const[
+          DropdownMenuItem(value:'today',child:Text('اليوم')),DropdownMenuItem(value:'yesterday',child:Text('أمس')),
+          DropdownMenuItem(value:'7d',child:Text('آخر 7 أيام')),DropdownMenuItem(value:'30d',child:Text('آخر 30 يوماً')),
+          DropdownMenuItem(value:'month',child:Text('هذا الشهر')),DropdownMenuItem(value:'lastMonth',child:Text('الشهر الماضي')),
+          DropdownMenuItem(value:'year',child:Text('هذه السنة')),DropdownMenuItem(value:'custom',child:Text('فترة مخصصة'))],
+        onChanged:(v){if(v==null)return;if(v=='custom'){pickRange();}else{setState(()=>{range=v;future=fetch();});}}))),
+      if(range=='custom')IconButton(onPressed:pickRange,icon:const Icon(Icons.edit_calendar,color:blue)),
+    ]));
+
+  Widget overview(Map<String,dynamic> data) {
+    final u=obj(data['users']),f=obj(data['finance']),t=obj(data['tasks']),r=obj(data['referrals']);
+    final completed=providerSum(data['providers'],'completed');
+    final cards=[
+      {'l':'إجمالي الحسابات','v':val(u,'total'),'c':blue},{'l':'المستخدمون النشطون','v':val(u,'active_period'),'c':green},
+      {'l':'الحسابات الجديدة','v':val(u,'new'),'c':purple},{'l':'إيرادات المزودين','v':val(f,'gross_usd'),'c':green,'money':true},
+      {'l':'التحويلات المكتملة','v':completed,'c':blue},{'l':'إنجازات المهام','v':val(t,'total_completions'),'c':yellow},
+      {'l':'إجمالي الإحالات','v':val(r,'total'),'c':purple},{'l':'حصة التطبيق بالنقاط','v':val(f,'app_share_points_recorded'),'c':yellow},
+    ];
+    final daily=data['daily'] is List?List<Map<String,dynamic>>.from(data['daily'] as List):<Map<String,dynamic>>[];
+    final dailyRows=daily.map((r)=>{'l':r['day']?.toString().substring(5)??'','v':val(r,'gross_usd')}).toList();
+    return ListView(padding:const EdgeInsets.fromLTRB(14,14,14,28),children:[
+      Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFF3B506B))),
+        child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Row(children:[Icon(Icons.insights_rounded,color:blue,size:25),SizedBox(width:9),Expanded(child:Text('مركز تحليلات منصة Reward',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)))]),
+          SizedBox(height:5),Text('لوحة متابعة أداء المنصة ومؤشراتها الرئيسية.',style:TextStyle(color:muted,fontSize:11)),
+        ])),
+      title('نظرة عامة على الأرقام'),
+      GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:cards.length,
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,childAspectRatio:1.55),
+        itemBuilder:(context,i)=>metricCard(cards[i]['l'].toString(),cards[i]['v'],isMoney:cards[i]['money']==true,color:cards[i]['c'] as Color)),
+      title('مخطط أداء المنصة',subtitle:'الإيرادات المكتملة المسجلة خلال الفترة المختارة.'),
+      chart(dailyRows.isEmpty?[{'l':'لا توجد بيانات','v':0}]:dailyRows,height:150),
+      title('قسم التحليلات',subtitle:'اضغط على أي قسم لفتح صفحة التحليل التفصيلي.'),
+      GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:sections.length,
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,childAspectRatio:2.2),
+        itemBuilder:(context,i)=>Material(color:panel,borderRadius:BorderRadius.circular(13),child:InkWell(borderRadius:BorderRadius.circular(13),
+          onTap:()=>setState(()=>{selectedSection=sections[i];chartType='أعمدة';}),
+          child:Container(padding:const EdgeInsets.all(11),decoration:BoxDecoration(borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+            child:Row(children:[Icon(const [Icons.people_alt_outlined,Icons.campaign_outlined,Icons.group_add_outlined,Icons.task_alt_outlined,Icons.emoji_events_outlined,Icons.account_balance_outlined,Icons.storefront_outlined,Icons.insights_outlined][i],
+              color:const [blue,green,purple,yellow,Color(0xFFF472B6),green,blue,purple][i],size:21),const SizedBox(width:8),
+              Expanded(child:Text(sections[i],style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700))),
+              const Icon(Icons.chevron_left,color:muted,size:18)]))))),
+    ]);
   }
 
-  @override
-  Widget build(BuildContext context) => Container(
-    color: bg,
-    child: FutureBuilder<Map<String, dynamic>>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData)
-          return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(22),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.query_stats_outlined, color: yellow, size: 42),
-            const SizedBox(height: 10),
-            const Text('تعذر تحميل مركز الإحصائيات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-            const SizedBox(height: 6),
-            const Text('تحقق من الاتصال وصلاحيات الحساب ثم أعد المحاولة.', textAlign: TextAlign.center, style: TextStyle(color: muted)),
-            const SizedBox(height: 12),
-            FilledButton.icon(onPressed: reload, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
-          ]),
-        ));
-        final data = snapshot.data ?? <String, dynamic>{};
-        final users = data['users'] is Map ? data['users'] : <String, dynamic>{};
-        final finance = data['finance'] is Map ? data['finance'] : <String, dynamic>{};
-        final tasks = data['tasks'] is Map ? data['tasks'] : <String, dynamic>{};
-        final referrals = data['referrals'] is Map ? data['referrals'] : <String, dynamic>{};
-        final store = data['store'] is Map ? data['store'] : <String, dynamic>{};
-        final topups = data['topups'] is Map ? data['topups'] : <String, dynamic>{};
-        final providers = data['providers'] is List ? data['providers'] as List : <dynamic>[];
-        final daily = data['daily'] is List ? data['daily'] as List : <dynamic>[];
-
-        return RefreshIndicator(
-          onRefresh: () async => reload(),
-          child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 26), children: [
-            Row(children: [
-              const Expanded(child: Text('مركز الإحصائيات', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900))),
-              IconButton(onPressed: reload, icon: const Icon(Icons.refresh, color: blue), tooltip: 'تحديث الإحصائيات'),
-            ]),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF34445B))),
-              child: Row(children: [
-                const Icon(Icons.calendar_month_outlined, color: blue, size: 19), const SizedBox(width: 9),
-                Expanded(child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-                  value: range, isExpanded: true, dropdownColor: panel,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                  items: const [
-                    DropdownMenuItem(value: 'today', child: Text('اليوم')),
-                    DropdownMenuItem(value: 'yesterday', child: Text('أمس')),
-                    DropdownMenuItem(value: '7d', child: Text('آخر 7 أيام')),
-                    DropdownMenuItem(value: '30d', child: Text('آخر 30 يوماً')),
-                    DropdownMenuItem(value: 'month', child: Text('هذا الشهر')),
-                    DropdownMenuItem(value: 'lastMonth', child: Text('الشهر الماضي')),
-                    DropdownMenuItem(value: 'year', child: Text('هذه السنة')),
-                    DropdownMenuItem(value: 'custom', child: Text('فترة مخصصة')),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    if (value == 'custom') { pickRange(); }
-                    else { setState(() { range = value; future = fetch(); }); }
-                  },
-                ))),
-                if (range == 'custom') IconButton(onPressed: pickRange,
-                  icon: const Icon(Icons.edit_calendar, color: blue)),
+  Widget details(Map<String,dynamic> current,Map<String,dynamic> previous) {
+    final section=selectedSection!,rows=metrics(section,current),old=metrics(section,previous);
+    final oldMap={for(final r in old)r['l'].toString():r['v'] as num? ?? 0};
+    final providerData=section=='العروض والشركات'?providerRows(current['providers']):<Map<String,dynamic>>[];
+    return ListView(padding:const EdgeInsets.fromLTRB(14,10,14,28),children:[
+      Row(children:[IconButton(onPressed:()=>setState(()=>selectedSection=null),icon:const Icon(Icons.arrow_back,color:blue)),
+        Expanded(child:Text('تحليل '+section,style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900)))]),
+      periodControl(),
+      title('نظرة عامة على '+section),
+      if(section=='التحديات')
+        Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12)),
+          child:const Text('لا يوجد حالياً مؤشر مستقل يفصل التحديات عن إنجازات المهام في قاعدة البيانات؛ لذلك لا نعرض أرقاماً تقديرية.',style:TextStyle(color:muted,height:1.5)))
+      else
+        GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:rows.length,
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,childAspectRatio:1.55),
+          itemBuilder:(context,i)=>metricCard(rows[i]['l'].toString(),rows[i]['v'],isMoney:rows[i]['money']==true,color:const [blue,green,yellow,purple][i%4])),
+      if(section!='التحديات')...[
+        title('المخطط التفصيلي'),
+        Container(padding:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(11)),
+          child:Row(children:[const Expanded(child:Text('نوع المخطط',style:TextStyle(color:muted,fontSize:12))),
+            DropdownButtonHideUnderline(child:DropdownButton<String>(value:chartType,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),
+              items:const[DropdownMenuItem(value:'أعمدة',child:Text('أعمدة')),DropdownMenuItem(value:'خطي',child:Text('خطي')),DropdownMenuItem(value:'دائري',child:Text('دائري'))],
+              onChanged:(v){if(v!=null)setState(()=>chartType=v);} ))])),
+        const SizedBox(height:8),chart(rows,height:190),
+        if(section=='العروض والشركات')...[
+          title('تفصيل الشركات الأربع'),
+          ...providerData.map((r)=>Container(margin:const EdgeInsets.only(bottom:7),padding:const EdgeInsets.all(12),
+            decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(r['provider'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+              const SizedBox(height:7),Wrap(spacing:12,runSpacing:6,children:[
+                Text('المشاركات: '+number(val(r,'events')),style:const TextStyle(color:muted,fontSize:11)),
+                Text('المكتملة: '+number(val(r,'completed')),style:const TextStyle(color:green,fontSize:11)),
+                Text('المرفوضة: '+number(val(r,'rejected')),style:const TextStyle(color:yellow,fontSize:11)),
+                Text('العائد: '+money(r['gross_usd']),style:const TextStyle(color:blue,fontSize:11)),
               ]),
-            ),
-            if (range == 'custom' && customRange != null)
-              Padding(padding: const EdgeInsets.only(top: 6),
-                child: Text('${customRange!.start.year}/${customRange!.start.month}/${customRange!.start.day} — ${customRange!.end.year}/${customRange!.end.month}/${customRange!.end.day}',
-                  style: const TextStyle(color: muted, fontSize: 11))),
-            heading('نظرة عامة على المستخدمين'),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              metric('إجمالي المستخدمين', n(users, 'total'), Icons.people_outline, blue),
-              metric('مستخدمون جدد في الفترة', n(users, 'new'), Icons.person_add_alt_1, green),
-              metric('نشطون خلال الفترة', n(users, 'active_period'), Icons.bolt_outlined, yellow),
-              metric('النشطون يومياً عند نهاية الفترة', n(users, 'dau_at_end'), Icons.today_outlined, purple),
-              metric('النشطون خلال 30 يوماً', n(users, 'mau_at_end'), Icons.calendar_view_month, blue),
-              metric('غير نشطين لأكثر من 30 يوماً', n(users, 'inactive_30d'), Icons.person_off_outlined, yellow),
-              metric('حسابات موثقة', n(users, 'verified'), Icons.verified_user_outlined, green),
-              metric('طلبات توثيق معلقة', n(users, 'verification_pending'), Icons.pending_actions, yellow),
-            ]),
-            heading('الملخص المالي', subtitle: 'الإيرادات بالدولار تُحتسب من أحداث المزودين المكتملة فقط، مع استبعاد أحداث الاختبار. حصة التطبيق تُجمع من المزودين الذين يسجلونها؛ TPlayAd لا يحفظ هذا الحقل منفصلاً.'),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              metric('إيرادات المزودين المكتملة', n(finance, 'gross_usd'), Icons.attach_money, green, suffix: ' \$'),
-              metric('نقاط مكافآت المستخدمين المسجلة', n(finance, 'user_reward_points'), Icons.card_giftcard, blue),
-              metric('حصة التطبيق بالنقاط المسجلة', n(finance, 'app_share_points_recorded'), Icons.account_balance, purple),
-              metric('النقاط المتاحة في المحافظ', n(finance, 'wallet_available_points'), Icons.account_balance_wallet_outlined, green),
-              metric('النقاط المحجوزة في المحافظ', n(finance, 'wallet_reserved_points'), Icons.lock_outline, yellow),
-              metric('متوسط الإيراد لكل مستخدم نشط', n(finance, 'revenue_per_active_user_usd'), Icons.person_outline, blue, suffix: ' \$'),
-            ]),
-            heading('الإيرادات حسب الأيام', subtitle: 'يعرض آخر 14 يوماً متاحاً ضمن الفترة المختارة.'),
-            dailyChart(daily),
-            heading('أداء شركات العروض الأربعة', subtitle: 'تظهر جميع الأحداث، بينما الإيرادات والنقاط تخص الأحداث المكتملة فقط.'),
-            if (providers.isEmpty) const Text('لا توجد أحداث في الفترة المحددة.', style: TextStyle(color: muted))
-            else ...providers.whereType<Map>().map((e) => providerCard(Map<String, dynamic>.from(e))),
-            heading('المهام والإنجازات'),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              metric('كل الإنجازات', n(tasks, 'total_completions'), Icons.task_alt, blue),
-              metric('مقبولة', n(tasks, 'approved'), Icons.check_circle_outline, green),
-              metric('قيد المراجعة', n(tasks, 'pending'), Icons.hourglass_empty, yellow),
-              metric('مرفوضة', n(tasks, 'rejected'), Icons.cancel_outlined, purple),
-            ]),
-            heading('الإحالات'),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              metric('إجمالي الإحالات', n(referrals, 'total'), Icons.group_add_outlined, blue),
-              metric('إحالات مؤهلة', n(referrals, 'qualified'), Icons.verified_outlined, green),
-              metric('إحالات تمت مكافأتها', n(referrals, 'rewarded'), Icons.redeem_outlined, purple),
-            ]),
-            heading('متجر النقاط والاستبدالات'),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              metric('طلبات الاستبدال', n(store, 'redemptions'), Icons.storefront_outlined, blue),
-              metric('تم التسليم', n(store, 'fulfilled'), Icons.local_shipping_outlined, green),
-              metric('قيد الانتظار', n(store, 'pending'), Icons.pending_outlined, yellow),
-              metric('مرفوضة', n(store, 'rejected'), Icons.block_outlined, purple),
-            ]),
-            heading('طلبات شحن الرصيد'),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              metric('الطلبات', n(topups, 'requests'), Icons.receipt_long_outlined, blue),
-              metric('مكتملة', n(topups, 'completed'), Icons.check_circle_outline, green),
-              metric('معلقة أو قيد المعالجة', n(topups, 'pending'), Icons.hourglass_top, yellow),
-              metric('قيمة الشحن المكتمل بالدرهم', n(topups, 'amount_mad'), Icons.payments_outlined, purple, suffix: ' MAD'),
-            ]),
-            const SizedBox(height: 14),
-            const Text('ملاحظة: لا يعرض هذا الإصدار نسب الاحتفاظ D1/D7/D30 أو ترتيب المستخدمين؛ يتطلب ذلك سجل نشاط تاريخياً مخصصاً حتى لا نعرض أرقاماً تقديرية.',
-              style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
-          ]),
-        );
-      },
-    ),
-  );
+            ]))),
+        ],
+        title('مقارنة الفترات السابقة'),
+        SwitchListTile(contentPadding:const EdgeInsets.symmetric(horizontal:10),tileColor:panel,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),
+          title:const Text('عرض مقارنة الفترة الحالية بالسابقة',style:TextStyle(color:Colors.white,fontSize:12)),
+          subtitle:const Text('الفترة السابقة مساوية للحالية في المدة.',style:TextStyle(color:muted,fontSize:10)),
+          value:compare,onChanged:(v)=>setState(()=>compare=v)),
+        if(compare)...[
+          const SizedBox(height:7),
+          ...rows.map((r){final now=r['v'] as num? ?? 0,was=oldMap[r['l']]??0;return Container(margin:const EdgeInsets.only(bottom:6),padding:const EdgeInsets.all(10),
+            decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(9)),
+            child:Row(children:[Expanded(child:Text(r['l'].toString(),style:const TextStyle(color:muted,fontSize:10))),
+              Text('السابق '+number(was),style:const TextStyle(color:muted,fontSize:10)),const SizedBox(width:8),
+              Text('الحالي '+number(now),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:10))]));}),
+        ],
+        title('جدول تفاصيل البيانات'),
+        Container(decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF34445B))),
+          child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:DataTable(
+            headingTextStyle:const TextStyle(color:blue,fontSize:11,fontWeight:FontWeight.w800),
+            dataTextStyle:const TextStyle(color:Colors.white,fontSize:11),
+            columns:[const DataColumn(label:Text('المؤشر')),if(compare)const DataColumn(label:Text('السابق')),const DataColumn(label:Text('الحالي')),if(compare)const DataColumn(label:Text('الفرق'))],
+            rows:rows.map((r){final now=r['v'] as num? ?? 0,was=oldMap[r['l']]??0;return DataRow(cells:[
+              DataCell(Text(r['l'].toString())),if(compare)DataCell(Text(number(was))),
+              DataCell(Text(r['money']==true?money(now):number(now))),
+              if(compare)DataCell(Text((now-was>=0?'+':'')+number(now-was))),
+            ]);}).toList(),
+          ))),
+      ],
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context)=>Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snapshot){
+    if(snapshot.connectionState==ConnectionState.waiting&&!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+    if(snapshot.hasError)return Center(child:Padding(padding:const EdgeInsets.all(22),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const Icon(Icons.query_stats_outlined,color:yellow,size:42),const SizedBox(height:10),
+      const Text('تعذر تحميل مركز التحليلات',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
+      const SizedBox(height:6),const Text('تعذر قراءة ملخص التحليلات من قاعدة البيانات. تحقق من صلاحيات الحساب والاتصال.',textAlign:TextAlign.center,style:TextStyle(color:muted)),
+      const SizedBox(height:12),FilledButton.icon(onPressed:reload,icon:const Icon(Icons.refresh),label:const Text('إعادة المحاولة')),
+    ])));
+    final payload=snapshot.data??<String,dynamic>{};
+    return selectedSection==null?overview(obj(payload['current'])):details(obj(payload['current']),obj(payload['previous']));
+  }));
 }
 
-class _AnalyticsBarsPainter extends CustomPainter {
-  const _AnalyticsBarsPainter({required this.values, required this.color});
-  final List<double> values;
-  final Color color;
+class _AnalyticsOverviewPainter extends CustomPainter {
+  const _AnalyticsOverviewPainter({required this.values,required this.type,required this.colors});
+  final List<double> values; final String type; final List<Color> colors;
   @override
-  void paint(Canvas canvas, Size size) {
-    if (values.isEmpty || size.width <= 0 || size.height <= 0) return;
-    final maxValue = values.fold<double>(0, (a, b) => a > b ? a : b);
-    const top = 8.0;
-    final bottom = size.height - 8.0;
-    final chartHeight = bottom - top;
-    final gridPaint = Paint()..color = const Color(0xFF40516A)..strokeWidth = 0.7;
-    for (var i = 0; i < 4; i++) {
-      final y = top + chartHeight * i / 3;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+  void paint(Canvas canvas,Size size) {
+    if(values.isEmpty||size.width<=0||size.height<=0)return;
+    final total=values.fold<double>(0,(a,b)=>a+(b>0?b:0));
+    if(type=='دائري') {
+      final rect=Rect.fromCenter(center:Offset(size.width/2,size.height/2),width:size.height*.75,height:size.height*.75);
+      if(total<=0){canvas.drawCircle(rect.center,rect.width/2,Paint()..color=const Color(0xFF40516A)..style=PaintingStyle.stroke..strokeWidth=22);return;}
+      var start=-math.pi/2;
+      for(var i=0;i<values.length;i++){final v=values[i]>0?values[i]:0;if(v<=0)continue;final sweep=v/total*math.pi*2;
+        canvas.drawArc(rect,start,sweep,true,Paint()..color=colors[i%colors.length]);start+=sweep;}
+      return;
     }
-    final slot = size.width / values.length;
-    final barWidth = (slot * 0.56).clamp(3.0, 20.0).toDouble();
-    final barPaint = Paint()..color = color;
-    for (var i = 0; i < values.length; i++) {
-      final ratio = maxValue <= 0 ? 0.0 : values[i] / maxValue;
-      final height = (chartHeight * ratio).clamp(2.0, chartHeight).toDouble();
-      final left = i * slot + (slot - barWidth) / 2;
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(left, bottom - height, barWidth, height),
-        const Radius.circular(4)), barPaint);
+    final max=values.fold<double>(0,(a,b)=>a>b?a:b),top=8.0,bottom=size.height-10,chartH=bottom-top;
+    final grid=Paint()..color=const Color(0xFF40516A)..strokeWidth=.7;
+    for(var i=0;i<4;i++){final y=top+chartH*i/3;canvas.drawLine(Offset(0,y),Offset(size.width,y),grid);}
+    final slot=size.width/values.length;
+    if(type=='خطي'){
+      final points=<Offset>[];
+      for(var i=0;i<values.length;i++){final ratio=max<=0?0:values[i]/max;points.add(Offset(slot*(i+.5),bottom-chartH*ratio));}
+      if(points.length>1){final path=Path()..moveTo(points.first.dx,points.first.dy);for(final p in points.skip(1)){path.lineTo(p.dx,p.dy);}
+        canvas.drawPath(path,Paint()..color=const Color(0xFF60A5FA)..style=PaintingStyle.stroke..strokeWidth=3..strokeCap=StrokeCap.round);}
+      for(final p in points){canvas.drawCircle(p,4,Paint()..color=const Color(0xFF34D399));}
+    }else{
+      final width=(slot*.56).clamp(4.0,30.0).toDouble();
+      for(var i=0;i<values.length;i++){final ratio=max<=0?0:values[i]/max,barH=(chartH*ratio).clamp(0.0,chartH).toDouble(),left=i*slot+(slot-width)/2;
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(left,bottom-barH,width,barH),const Radius.circular(5)),Paint()..color=colors[i%colors.length]);}
     }
   }
   @override
-  bool shouldRepaint(covariant _AnalyticsBarsPainter oldDelegate) =>
-      oldDelegate.values != values || oldDelegate.color != color;
+  bool shouldRepaint(covariant _AnalyticsOverviewPainter old)=>old.values!=values||old.type!=type||old.colors!=colors;
 }
-
 
 class FinanceReportPage extends StatefulWidget {
   const FinanceReportPage({super.key});
