@@ -1847,7 +1847,7 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
         {'l':'إجمالي الحسابات','v':val(u,'total')},{'l':'النشطون خلال الفترة','v':val(u,'active_period')},
         {'l':'الحسابات الجديدة','v':val(u,'new')},{'l':'النشطون يومياً','v':val(u,'dau_at_end')},
         {'l':'النشطون خلال 30 يوماً','v':val(u,'mau_at_end')},{'l':'غير النشطين لأكثر من 30 يوماً','v':val(u,'inactive_30d')},
-        {'l':'الحسابات الموثقة','v':val(u,'verified')},{'l':'طلبات توثيق معلقة','v':val(u,'verification_pending')}];
+      ];
       case 'العروض والشركات': return [
         {'l':'إجمالي المشاركات والأحداث','v':providerSum(data['providers'],'events')},
         {'l':'التحويلات المكتملة','v':providerSum(data['providers'],'completed')},
@@ -1937,6 +1937,7 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
           Row(children:[Icon(Icons.insights_rounded,color:blue,size:25),SizedBox(width:9),Expanded(child:Text('مركز تحليلات منصة Reward',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)))]),
           SizedBox(height:5),Text('لوحة متابعة أداء المنصة ومؤشراتها الرئيسية.',style:TextStyle(color:muted,fontSize:11)),
         ])),
+      periodControl(),
       title('نظرة عامة على الأرقام'),
       GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:cards.length,
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,childAspectRatio:1.55),
