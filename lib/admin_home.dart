@@ -96,7 +96,8 @@ class _AdminHomeState extends State<AdminHome> {
     switch (s.title) {
       case 'نظرة عامة': return const SizedBox.shrink();
       case 'الدعم': return SupportTicketsPage(key: key);
-      case 'المستخدمون': return UserManagementPage(key: key, role: widget.role);\n      case 'مركز المخاطر': return RiskCenterPage(key: key);
+      case 'المستخدمون': return UserManagementPage(key: key, role: widget.role);
+      case 'مركز المخاطر': return RiskCenterPage(key: key);
       case 'متجر النقاط': return RewardCatalogAdminPage(key: key);
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
       case 'Offerwall': return ProviderEventsPage(key: key, provider: 'offerwall');
