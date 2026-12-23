@@ -1276,6 +1276,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
             DropdownMenuItem(value:'store:gift_card',child:Text('بطاقات الهدايا')),
             DropdownMenuItem(value:'store:voucher',child:Text('القسائم')),
             DropdownMenuItem(value:'store:subscription',child:Text('الاشتراكات')),
+            DropdownMenuItem(value:'store:other',child:Text('مكافآت رقمية أخرى')),
             DropdownMenuItem(value:'wallet',child:Text('عمليات المحفظة والاستبدال')),
           ],onChanged:(v)=>setDialog(()=>service=v??'tasks')),
         TextField(controller:duration,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المدة بالساعات (فارغ أو 0 = دون نهاية)')),
