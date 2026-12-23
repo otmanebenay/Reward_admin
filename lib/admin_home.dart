@@ -1799,8 +1799,24 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
   Future<Map<String,dynamic>> fetch() async {
     final current=bounds(), duration=current.end.difference(current.start);
     final previous=DateTimeRange(start:current.start.subtract(duration),end:current.start);
-    final values=await Future.wait([summary(current),summary(previous)]);
-    return {'current':values[0],'previous':values[1]};
+    final values=await Future.wait([
+      summary(current), summary(previous),
+      referralPoints(current), referralPoints(previous),
+    ]);
+    return {'current':values[0],'previous':values[1],
+      'referral_points':values[2],'previous_referral_points':values[3]};
+  }
+
+  Future<num> referralPoints(DateTimeRange period) async {
+    try {
+      final rows=await Supabase.instance.client.from('wallet_transactions').select('points')
+        .eq('transaction_type','referral_reward')
+        .gte('created_at',period.start.toIso8601String())
+        .lt('created_at',period.end.toIso8601String());
+      return (rows as List).fold<num>(0,(sum,row)=>sum+((row['points'] as num?)??0));
+    } catch (_) {
+      return 0;
+    }
   }
 
   void reload()=>setState(()=>future=fetch());
@@ -1841,7 +1857,8 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
         {'l':'حصة التطبيق بالنقاط','v':providerSum(data['providers'],'app_share_points')}];
       case 'الإحالات': return [
         {'l':'إجمالي الإحالات','v':val(r,'total')},{'l':'الإحالات الناجحة والمؤهلة','v':val(r,'qualified')},
-        {'l':'الإحالات التي صُرفت مكافآتها','v':val(r,'rewarded')}];
+        {'l':'الإحالات التي صُرفت مكافآتها','v':val(r,'rewarded')},
+        {'l':'مكافآت الإحالة بالنقاط','v':data['referral_points'] is num ? data['referral_points'] : 0}];
       case 'المهام': return [
         {'l':'إجمالي الإنجازات','v':val(t,'total_completions')},{'l':'إنجازات مقبولة','v':val(t,'approved')},
         {'l':'قيد المراجعة','v':val(t,'pending')},{'l':'مرفوضة','v':val(t,'rejected')}];
