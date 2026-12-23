@@ -119,9 +119,16 @@ class _AdminHomeState extends State<AdminHome> {
     final s = items[index];
     return Theme(
       data: Theme.of(context).copyWith(
+        scaffoldBackgroundColor: const Color(0xFF111827),
+        textTheme: Theme.of(context).textTheme.apply(
+          bodyColor: const Color(0xFFF8FAFC),
+          displayColor: const Color(0xFFF8FAFC),
+        ),
         inputDecorationTheme: const InputDecorationTheme(
-          filled: true, fillColor: Color(0xFF263449),
-          contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+          filled: true, fillColor: Color(0xFF1D2A3D),
+          contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+          labelStyle: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13),
+          hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
           border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFF52627A))),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFF52627A))),
           focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFF60A5FA), width: 1.5)),
@@ -141,38 +148,103 @@ class _AdminHomeState extends State<AdminHome> {
           }, icon: const Icon(Icons.logout), tooltip: 'تسجيل الخروج'),
         ],
       ),
-      drawer: Drawer(child: SafeArea(child: Column(children: [
-        Container(width: double.infinity, padding: const EdgeInsets.all(20),
-          color: const Color(0xFF17243A), child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.admin_panel_settings, color: Colors.white, size: 38),
-              SizedBox(height: 10),
-              Text('Reward Admin', style: TextStyle(color: Colors.white,
-                fontSize: 20, fontWeight: FontWeight.bold)),
-              Text('بوابة الإدارة', style: TextStyle(color: Colors.white70)),
-            ])),
-        ListTile(leading: const Icon(Icons.verified_user_outlined),
-          title: Text('الصلاحية: ${widget.role}')),
-        const Divider(height: 1),
-        Expanded(child: ListView.builder(itemCount: items.length,
-          itemBuilder: (context, i) => ListTile(
-            selected: i == index, leading: Icon(items[i].icon),
-            title: Text(items[i].title),
-            onTap: () { setState(() { index = i; showPlatformManagement = false; }); Navigator.pop(context); }))),
-      ]))),
+      drawer: Drawer(
+        backgroundColor: const Color(0xFF17243A),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF111827), Color(0xFF263449)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF60A5FA), size: 36),
+                    SizedBox(height: 12),
+                    Text('Reward Admin', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 3),
+                    Text('بوابة الإدارة', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF263449),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF3B506B)),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.verified_user_outlined, color: Color(0xFF34D399), size: 19),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text('الصلاحية: ${widget.role}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                  ]),
+                ),
+              ),
+              const Divider(height: 1, color: Color(0xFF3B506B)),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 3),
+                  itemBuilder: (context, i) {
+                    final selected = i == index;
+                    return Material(
+                      color: selected ? const Color(0xFF263F60) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                      child: ListTile(
+                        dense: true,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          side: BorderSide(color: selected ? const Color(0xFF60A5FA) : Colors.transparent),
+                        ),
+                        selected: selected,
+                        selectedTileColor: const Color(0xFF263F60),
+                        leading: Icon(items[i].icon, color: selected ? const Color(0xFF60A5FA) : const Color(0xFFCBD5E1), size: 21),
+                        title: Text(items[i].title, style: TextStyle(
+                          color: selected ? Colors.white : const Color(0xFFCBD5E1),
+                          fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                          fontSize: 13,
+                        )),
+                        onTap: () {
+                          setState(() { index = i; showPlatformManagement = false; });
+                          Navigator.pop(context);
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await Supabase.instance.client.auth.signOut();
+                    if (context.mounted) widget.onLogout();
+                  },
+                  icon: const Icon(Icons.logout_rounded, color: Color(0xFFF87171)),
+                  label: const Text('تسجيل الخروج', style: TextStyle(color: Color(0xFFF87171))),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       body: showPlatformManagement
           ? PlatformManagementPage(sections: items, onSelect: (section) => setState(() { index = items.indexOf(section); showPlatformManagement = false; }))
           : index == 0
               ? OverviewPage(role: widget.role, sections: items, onSelect: (section) => setState(() => index = items.indexOf(section)), onOpenPlatform: () => setState(() => showPlatformManagement = true), onOpenAnalyticsSection: (section) => setState(() { analyticsInitialSection = section; index = items.indexWhere((item) => item.title == 'مركز الإحصائيات'); }))
               : page(s),
-      bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
-        selectedIndex: index < 3 ? index : 0,
-        onDestinationSelected: (i) => setState(() { index = i; showPlatformManagement = false; }),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.people_outline), label: 'المستخدمون'),
-          NavigationDestination(icon: Icon(Icons.task_alt_outlined), label: 'المهام'),
-        ]),
       ),
     );
   }
