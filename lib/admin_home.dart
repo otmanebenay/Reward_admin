@@ -2462,7 +2462,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
                 const SizedBox(height: 12),
                 FilledButton.icon(onPressed: () { Navigator.pop(context); reply(r); },
                   icon: const Icon(Icons.reply), label: const Text('الرد وتحديث الحالة')),
-              ]),
+              ])),
           );
         }));
     })),
