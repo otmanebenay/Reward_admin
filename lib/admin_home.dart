@@ -85,7 +85,7 @@ class _AdminHomeState extends State<AdminHome> {
     if (widget.role == 'support') return [adminSections[0], adminSections[9]];
     if (widget.role == 'finance') {
       return adminSections.where((s) => !{
-        'الدعم','متجر النقاط','إشعارات التطبيق','التحكم ببطاقات العروض','المشرفون والصلاحيات','الإعدادات','مركز المخاطر'
+        'الدعم','المستخدمون','متجر النقاط','إشعارات التطبيق','التحكم ببطاقات العروض','المشرفون والصلاحيات','الإعدادات','مركز المخاطر'
       }.contains(s.title)).toList();
     }
     return adminSections;
