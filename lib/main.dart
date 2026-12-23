@@ -33,33 +33,93 @@ class RewardAdminApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: _accent, brightness: Brightness.light).copyWith(primary: _accent, secondary: const Color(0xFF263B59)),
-        scaffoldBackgroundColor: const Color(0xFFF6F7FB),
+        brightness: Brightness.dark,
+        colorScheme: const ColorScheme(
+          brightness: Brightness.dark,
+          primary: Color(0xFF60A5FA),
+          onPrimary: Color(0xFF081321),
+          secondary: Color(0xFF34D399),
+          onSecondary: Color(0xFF071A13),
+          error: Color(0xFFF87171),
+          onError: Color(0xFF240707),
+          surface: Color(0xFF263449),
+          onSurface: Color(0xFFF8FAFC),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF111827),
         cardTheme: CardThemeData(
-          color: Colors.white,
+          color: const Color(0xFF263449),
           elevation: 0,
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFE7EAF0)),
+            borderRadius: BorderRadius.circular(7),
+            side: const BorderSide(color: Color(0xFF3B506B)),
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: _brand,
-          foregroundColor: Colors.white,
+          backgroundColor: Color(0xFF17243A),
+          foregroundColor: Color(0xFFF8FAFC),
           centerTitle: false,
           elevation: 0,
         ),
-        inputDecorationTheme: InputDecorationTheme(
+        drawerTheme: const DrawerThemeData(
+          backgroundColor: Color(0xFF17243A),
+          surfaceTintColor: Colors.transparent,
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
           filled: true,
-          fillColor: Colors.white,
+          fillColor: Color(0xFF1D2A3D),
+          contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+          labelStyle: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13),
+          hintStyle: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE2E7EF)),
+            borderRadius: BorderRadius.all(Radius.circular(5)),
+            borderSide: BorderSide(color: Color(0xFF52627A)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE2E7EF)),
+            borderRadius: BorderRadius.all(Radius.circular(5)),
+            borderSide: BorderSide(color: Color(0xFF52627A)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(5)),
+            borderSide: BorderSide(color: Color(0xFF60A5FA), width: 1.5),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(5)),
+            borderSide: BorderSide(color: Color(0xFFF87171)),
+          ),
+        ),
+        dropdownMenuTheme: const DropdownMenuThemeData(
+          textStyle: TextStyle(color: Color(0xFFF8FAFC), fontSize: 13),
+          menuStyle: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(Color(0xFF263449)),
+            surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        dialogTheme: const DialogThemeData(
+          backgroundColor: Color(0xFF263449),
+          surfaceTintColor: Colors.transparent,
+          titleTextStyle: TextStyle(color: Color(0xFFF8FAFC), fontSize: 18, fontWeight: FontWeight.w800),
+          contentTextStyle: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(7))),
+        ),
+        snackBarTheme: const SnackBarThemeData(
+          backgroundColor: Color(0xFF263449),
+          contentTextStyle: TextStyle(color: Color(0xFFF8FAFC)),
+          behavior: SnackBarBehavior.floating,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF3B82F6),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFCBD5E1),
+            side: const BorderSide(color: Color(0xFF52627A)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
           ),
         ),
       ),
