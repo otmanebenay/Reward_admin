@@ -915,7 +915,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final redemptions=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
       final verifications=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
       final restrictions=data['restrictions'] is List?List<Map<String,dynamic>>.from(data['restrictions']):<Map<String,dynamic>>[];
-      final specialTasks=data['special_tasks'] is List?List<Map<String,dynamic>>.from(data['special_tasks']):<Map<String,dynamic>>[];
+      final specialTasks=data['special_tasks'] is List?List<Map<String,dynamic>>.from(data['special_tasks']):<Map<String,dynamic>>[];\n      final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
       final accountStatus=control['account_status']?.toString()??'active';
       return ListView(padding:const EdgeInsets.only(bottom:24),children:[
         pageHeader('ملف المستخدم',subtitle:'${username(profile)} • ${publicId(profile)}',
@@ -960,7 +960,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         ])),
         const SizedBox(height:10),
         Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:_profileTabContent(
-          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,specialTasks)),
+          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,specialTasks,securityBlocks)),
       ]);
     }));
   }
@@ -968,7 +968,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
   Widget _profileTabContent(String tab,Map<String,dynamic> profile,Map<String,dynamic> wallet,
     Map<String,dynamic> control,List<Map<String,dynamic>> tasks,List<Map<String,dynamic>> referrals,
     List<Map<String,dynamic>> transactions,List<Map<String,dynamic>> redemptions,
-    List<Map<String,dynamic>> verifications,List<Map<String,dynamic>> restrictions,List<Map<String,dynamic>> specialTasks) {
+    List<Map<String,dynamic>> verifications,List<Map<String,dynamic>> restrictions,List<Map<String,dynamic>> specialTasks,List<Map<String,dynamic>> securityBlocks) {
     if(tab=='overview')return Column(children:[
       Row(children:[
         Expanded(child:_profileMetric('المهام',tasks.length.toString(),blue)),
