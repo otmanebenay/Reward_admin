@@ -1810,7 +1810,7 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
       initialDateRange:customRange??DateTimeRange(start:now.subtract(const Duration(days:6)),end:now),
       helpText:'اختر فترة التحليل',saveText:'تطبيق',cancelText:'إلغاء');
     if(picked==null||!mounted)return;
-    setState(()=>{customRange=picked;range='custom';future=fetch();});
+    setState(() { customRange=picked; range='custom'; future=fetch(); });
   }
 
   Map<String,dynamic> obj(dynamic v)=>v is Map?Map<String,dynamic>.from(v):<String,dynamic>{};
@@ -1899,7 +1899,7 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
           DropdownMenuItem(value:'7d',child:Text('آخر 7 أيام')),DropdownMenuItem(value:'30d',child:Text('آخر 30 يوماً')),
           DropdownMenuItem(value:'month',child:Text('هذا الشهر')),DropdownMenuItem(value:'lastMonth',child:Text('الشهر الماضي')),
           DropdownMenuItem(value:'year',child:Text('هذه السنة')),DropdownMenuItem(value:'custom',child:Text('فترة مخصصة'))],
-        onChanged:(v){if(v==null)return;if(v=='custom'){pickRange();}else{setState(()=>{range=v;future=fetch();});}}))),
+        onChanged:(v){if(v==null)return;if(v=='custom'){pickRange();}else{setState(() { range=v; future=fetch(); });}}))),
       if(range=='custom')IconButton(onPressed:pickRange,icon:const Icon(Icons.edit_calendar,color:blue)),
     ]));
 
@@ -1930,7 +1930,7 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
       GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:sections.length,
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:9,mainAxisSpacing:9,childAspectRatio:2.2),
         itemBuilder:(context,i)=>Material(color:panel,borderRadius:BorderRadius.circular(13),child:InkWell(borderRadius:BorderRadius.circular(13),
-          onTap:()=>setState(()=>{selectedSection=sections[i];chartType='أعمدة';}),
+          onTap:()=>setState(() { selectedSection=sections[i]; chartType='أعمدة'; }),
           child:Container(padding:const EdgeInsets.all(11),decoration:BoxDecoration(borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
             child:Row(children:[Icon(const [Icons.people_alt_outlined,Icons.campaign_outlined,Icons.group_add_outlined,Icons.task_alt_outlined,Icons.emoji_events_outlined,Icons.account_balance_outlined,Icons.storefront_outlined,Icons.insights_outlined][i],
               color:const [blue,green,purple,yellow,Color(0xFFF472B6),green,blue,purple][i],size:21),const SizedBox(width:8),
