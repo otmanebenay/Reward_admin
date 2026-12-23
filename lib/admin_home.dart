@@ -1798,7 +1798,7 @@ class CountCard extends StatelessWidget {
     child: Card(elevation: 0, child: Padding(padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, color: const Color(0xFFC6A45A)), const SizedBox(height: 8),
-        Text(title, style: const TextStyle(color: Colors.black54)),
+        Text(title, style: const TextStyle(color: const Color(0xFF94A3B8))),
         FutureBuilder<int>(future: Supabase.instance.client.from(table).count(CountOption.exact),
           builder: (context, s) => Text(s.hasError ? 'غير متاح' : s.hasData ? s.data.toString() : '…',
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
@@ -2714,12 +2714,12 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
             const SizedBox(height: 12),
             const Align(alignment: Alignment.centerRight, child: Text('صورة المكافأة', style: TextStyle(fontWeight: FontWeight.w600))),
             const SizedBox(height: 8),
-            Container(height: 150, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(12)), alignment: Alignment.center,
+            Container(height: 150, decoration: BoxDecoration(color: const Color(0xFF1D2A3D), borderRadius: BorderRadius.circular(12)), alignment: Alignment.center,
               child: previewBytes != null
                 ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(previewBytes!, fit: BoxFit.contain, width: double.infinity, height: 150))
                 : (imageUrl != null && imageUrl!.isNotEmpty)
                   ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(imageUrl!, fit: BoxFit.contain, width: double.infinity, height: 150, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, size: 42)))
-                  : const Icon(Icons.image_outlined, size: 42, color: Colors.grey)),
+                  : const Icon(Icons.image_outlined, size: 42, color: const Color(0xFF94A3B8))),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () async {
@@ -3007,10 +3007,10 @@ class _AuditTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF0F3F8),
+          color: const Color(0xFF263449),
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Text(text, style: const TextStyle(fontSize: 12)),
+        child: Text(text, style: const TextStyle(fontSize: 12, color: Color(0xFFF8FAFC))),
       );
 }
 
@@ -3892,7 +3892,7 @@ class RiskCenterPage extends StatelessWidget {
                     SizedBox(height: 4),
                     Text('هذا لا يثبت خلو جميع الحسابات من المخاطر.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54)),
+                      style: TextStyle(color: const Color(0xFF94A3B8))),
                   ]),
                 ))
               else
@@ -3919,17 +3919,17 @@ class RiskCenterPage extends StatelessWidget {
                         Text('المستخدم: $shortId'),
                         Text('الحالة: $status  •  النقاط: $points'),
                         Text('الوقت: ${_date(item['created_at'])}',
-                          style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                          style: const TextStyle(color: const Color(0xFF94A3B8), fontSize: 12)),
                         if (item['recent_count'] != null)
                           Text('عدد العمليات في النافذة الزمنية: ${item['recent_count']}',
-                            style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                            style: const TextStyle(color: const Color(0xFF94A3B8), fontSize: 12)),
                       ]),
                     ),
                   );
                 }),
               const SizedBox(height: 10),
               const Text('قد تكون بعض الإشارات نشاطًا مشروعًا. راجع تفاصيل الحساب وسجل عملياته قبل اتخاذ أي إجراء.',
-                style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
+                style: TextStyle(color: const Color(0xFF94A3B8), fontSize: 12, height: 1.5)),
             ],
           );
       },
