@@ -1103,7 +1103,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         actionButton('تسجيل حظر جهاز',Icons.phonelink_lock_outlined,yellow,()=>_blockIdentifier('device')),
         actionButton('تسجيل حظر عنوان IP',Icons.language_outlined,yellow,()=>_blockIdentifier('ip')),
         actionButton('رفع حظر جهاز أو IP',Icons.lock_open_outlined,green,_unblockIdentifier),
-        const Text('ملاحظة: تسجيل الحظر في قاعدة البيانات لا يفرض منع الجهاز أو IP على تسجيل الدخول قبل ربط نقطة التحقق بهوية الجهاز والشبكة في تطبيق المستخدم.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
+        const Text('ملاحظة: حظر IP يُطبّق على طلبات العروض المتصلة عند مطابقة عنوان الشبكة. حظر الجهاز يحتاج أن يرسل تطبيق المستخدم معرف الجهاز الثابت؛ ولا يمنع هذا الإجراء تسجيل الدخول العام بحد ذاته.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
       ]),
       actionGroup('السجل والتصدير',Icons.history_outlined,[
         actionButton('عرض سجل إجراءات هذا المستخدم',Icons.history,blue,_showAudit),
