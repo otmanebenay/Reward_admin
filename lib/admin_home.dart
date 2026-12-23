@@ -96,7 +96,7 @@ class _AdminHomeState extends State<AdminHome> {
     switch (s.title) {
       case 'نظرة عامة': return const SizedBox.shrink();
       case 'الدعم': return SupportTicketsPage(key: key);
-      case 'مركز المخاطر': return RiskCenterPage(key: key);
+      case 'المستخدمون': return UserManagementPage(key: key, role: widget.role);\n      case 'مركز المخاطر': return RiskCenterPage(key: key);
       case 'متجر النقاط': return RewardCatalogAdminPage(key: key);
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
       case 'Offerwall': return ProviderEventsPage(key: key, provider: 'offerwall');
@@ -679,6 +679,845 @@ class _PlatformManagementPageState extends State<PlatformManagementPage> {
         ],
       ),
     );
+  }
+}
+
+
+class UserManagementPage extends StatefulWidget {
+  const UserManagementPage({super.key, required this.role});
+  final String role;
+  @override
+  State<UserManagementPage> createState() => _UserManagementPageState();
+}
+
+class _UserManagementPageState extends State<UserManagementPage> {
+  static const bg = Color(0xFF111827), panel = Color(0xFF263449);
+  static const muted = Color(0xFFCBD5E1), blue = Color(0xFF60A5FA);
+  static const green = Color(0xFF34D399), yellow = Color(0xFFFBBF24);
+  static const purple = Color(0xFFC084FC);
+  final search = TextEditingController();
+  String screen = 'hub';
+  String profileTab = 'overview';
+  String filter = 'all';
+  String query = '';
+  String? selectedArea;
+  Map<String,dynamic>? selectedUser;
+  late Future<List<Map<String,dynamic>>> usersFuture;
+  late Future<Map<String,dynamic>> profileFuture;
+  late Future<Map<String,dynamic>> riskFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    usersFuture = loadUsers();
+    riskFuture = loadRisk();
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  Future<List<Map<String,dynamic>>> loadUsers() async {
+    final raw = await Supabase.instance.client.rpc('admin_list_users', params: {
+      'p_search': null, 'p_status': 'all', 'p_limit': 500,
+    });
+    return List<Map<String,dynamic>>.from(raw as List);
+  }
+
+  Future<Map<String,dynamic>> loadProfile(String id) async {
+    final raw = await Supabase.instance.client.rpc('admin_get_user_profile', params: {'p_user_id': id});
+    return Map<String,dynamic>.from(raw as Map);
+  }
+
+  Future<Map<String,dynamic>> loadRisk() async {
+    final raw = await Supabase.instance.client.rpc('admin_risk_signals');
+    return Map<String,dynamic>.from(raw as Map);
+  }
+
+  void refreshAll() {
+    setState(() {
+      usersFuture = loadUsers();
+      riskFuture = loadRisk();
+      if (selectedUser != null) profileFuture = loadProfile(selectedUser!['id'].toString());
+    });
+  }
+
+  void toast(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String username(Map<String,dynamic> user) {
+    final value = user['username']?.toString().trim() ?? '';
+    return value.isEmpty ? 'مستخدم بدون اسم' : value.startsWith('@') ? value : '@$value';
+  }
+
+  String publicId(Map<String,dynamic> user) => user['public_id']?.toString() ?? '—';
+  String points(dynamic value) => (value is num ? value : num.tryParse(value?.toString() ?? '') ?? 0).toStringAsFixed(0);
+
+  Widget sectionCard(String title, String subtitle, IconData icon, Color accent, VoidCallback onTap) {
+    return Material(
+      color: panel,
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: onTap,
+        child: Container(
+          height: 94,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: const Color(0xFF34445B)),
+          ),
+          child: Row(children: [
+            Container(width: 34,height: 34,
+              decoration: BoxDecoration(color: accent.withOpacity(.14),borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon,color:accent,size:19)),
+            const SizedBox(width:8),
+            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(title,maxLines:2,overflow:TextOverflow.ellipsis,
+                style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),
+              const SizedBox(height:3),
+              Text(subtitle,maxLines:2,overflow:TextOverflow.ellipsis,
+                style:const TextStyle(color:muted,fontSize:9,height:1.3)),
+            ])),
+            const Icon(Icons.chevron_left,color:muted,size:17),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget pageHeader(String title, {String? subtitle, VoidCallback? onBack, Widget? trailing}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14,12,14,10),
+      child: Row(children:[
+        if (onBack != null) IconButton(onPressed:onBack,icon:const Icon(Icons.arrow_forward,color:Colors.white)),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(title,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+          if (subtitle != null) Text(subtitle,style:const TextStyle(color:muted,fontSize:11)),
+        ])),
+        if (trailing != null) trailing,
+      ]),
+    );
+  }
+
+  Widget hub() {
+    return Container(color:bg,child:ListView(padding:const EdgeInsets.fromLTRB(14,12,14,24),children:[
+      const Text('إدارة المستخدمين',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
+      const SizedBox(height:5),
+      const Text('ابحث عن الحساب وافتح ملفه المستقل لإدارة بياناته وصلاحياته.',style:TextStyle(color:muted,fontSize:11)),
+      const SizedBox(height:14),
+      GridView.count(
+        crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+        crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:2.05,
+        children:[
+          sectionCard('الحسابات والمستخدمون','بحث وفتح ملف المستخدم',Icons.people_alt_outlined,blue,()=>setState(()=>screen='accounts')),
+          sectionCard('المحافظ والأرصدة','الأرصدة والحركات المالية',Icons.account_balance_wallet_outlined,green,()=>setState(()=>screen='wallets')),
+          sectionCard('مركز المخاطر','إشارات النشاط غير المعتاد',Icons.shield_outlined,yellow,()=>setState(()=>screen='risk')),
+          sectionCard('ملف المستخدم','يفتح من نتيجة البحث',Icons.person_search_outlined,purple,()=>toast('افتح ملف المستخدم من نتيجة البحث أولاً.')),
+        ],
+      ),
+      const SizedBox(height:14),
+      Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+        child:const Text('البحث يعتمد حصراً على اسم المستخدم @username أو رقم المستخدم R000001. لا يُستخدم البريد الإلكتروني.',
+          style:TextStyle(color:muted,fontSize:11,height:1.5))),
+    ]));
+  }
+
+  Widget userList(bool walletMode) {
+    return Container(color:bg,child:Column(children:[
+      pageHeader(walletMode?'المحافظ والأرصدة':'الحسابات والمستخدمون',
+        subtitle:walletMode?'عرض الرصيد المتاح والمحجوز لكل مستخدم':'البحث باسم المستخدم أو رقم المستخدم',
+        onBack:()=>setState(()=>screen='hub')),
+      Padding(padding:const EdgeInsets.fromLTRB(14,0,14,10),child:TextField(
+        controller:search,
+        onChanged:(v)=>setState(()=>query=v.trim().toLowerCase().replaceFirst(RegExp(r'^@'),''))
+        ,style:const TextStyle(color:Colors.white,fontSize:13),
+        decoration:InputDecoration(
+          hintText:'@username أو R000001',hintStyle:const TextStyle(color:muted,fontSize:12),
+          prefixIcon:const Icon(Icons.search,color:blue),filled:true,fillColor:panel,
+          suffixIcon:IconButton(onPressed:(){search.clear();setState(()=>query='');},icon:const Icon(Icons.close,color:muted)),
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),
+        ),
+      )),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Row(children:[
+        for (final item in [('all','الكل'),('active','نشط'),('blocked','محظور'),('deleted','محذوف')])
+          Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:5),child:ChoiceChip(
+            label:Text(item.$2,style:const TextStyle(fontSize:10)),
+            selected:filter==item.$1,
+            onSelected:(_)=>setState(()=>filter=item.$1),
+            selectedColor:blue.withOpacity(.25),
+            backgroundColor:panel,
+            labelStyle:TextStyle(color:filter==item.$1?Colors.white:muted),
+            side:BorderSide(color:filter==item.$1?blue:const Color(0xFF34445B)),
+            padding:EdgeInsets.zero,
+          ))),
+      ])),
+      const SizedBox(height:8),
+      Expanded(child:FutureBuilder<List<Map<String,dynamic>>>(future:usersFuture,builder:(context,snapshot){
+        if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snapshot.hasError)return Center(child:Text('تعذر تحميل المستخدمين: ${snapshot.error}',style:const TextStyle(color:muted)));
+        final rows=(snapshot.data??[]).where((row){
+          final status=row['account_status']?.toString()??'active';
+          final matchStatus=filter=='all'||filter==status||(filter=='active'&&status=='active');
+          final q=query;
+          final uname=(row['username']?.toString()??'').toLowerCase().replaceFirst(RegExp(r'^@'),'');
+          final pid=(row['public_id']?.toString()??'').toLowerCase();
+          return matchStatus&&(q.isEmpty||uname.contains(q)||pid.contains(q));
+        }).toList();
+        if(rows.isEmpty)return const Center(child:Text('لا توجد نتائج مطابقة.',style:TextStyle(color:muted)));
+        return RefreshIndicator(onRefresh:()async=>setState(()=>usersFuture=loadUsers()),
+          child:ListView.builder(padding:const EdgeInsets.fromLTRB(12,0,12,18),itemCount:rows.length,itemBuilder:(context,index){
+            final row=rows[index];
+            final status=row['account_status']?.toString()??'active';
+            final blocked=status=='blocked', deleted=status=='deleted';
+            return Card(color:panel,elevation:0,margin:const EdgeInsets.only(bottom:8),shape:RoundedRectangleBorder(
+              borderRadius:BorderRadius.circular(13),side:const BorderSide(color:Color(0xFF34445B))),
+              child:ListTile(
+                onTap:()=>openProfile(row),
+                leading:CircleAvatar(backgroundColor:blue.withOpacity(.14),child:Icon(Icons.person_outline,color:blue)),
+                title:Text(username(row),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
+                subtitle:Text(walletMode?'ID: ${publicId(row)} • متاح: ${points(row['available_points'])} • محجوز: ${points(row['reserved_points'])}':'ID: ${publicId(row)} • ${row['display_name']??'—'}',
+                  style:const TextStyle(color:muted,fontSize:10)),
+                trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
+                  Text(deleted?'محذوف':blocked?'محظور':'نشط',style:TextStyle(color:deleted?yellow:blocked?const Color(0xFFF87171):green,fontSize:10,fontWeight:FontWeight.w800)),
+                  const Icon(Icons.chevron_left,color:muted,size:17),
+                ]),
+              ));
+          }));
+      })),
+    ]));
+  }
+
+  void openProfile(Map<String,dynamic> user) {
+    setState((){
+      selectedUser=Map<String,dynamic>.from(user);
+      profileTab='overview';
+      profileFuture=loadProfile(user['id'].toString());
+      screen='profile';
+    });
+  }
+
+  Widget profilePage() {
+    final user=selectedUser!;
+    return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:profileFuture,builder:(context,snapshot){
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snapshot.hasError)return Center(child:Text('تعذر تحميل ملف المستخدم: ${snapshot.error}',style:const TextStyle(color:muted)));
+      final data=snapshot.data??{};
+      final profile=data['profile'] is Map?Map<String,dynamic>.from(data['profile']):<String,dynamic>{};
+      final wallet=data['wallet'] is Map?Map<String,dynamic>.from(data['wallet']):<String,dynamic>{};
+      final control=data['control'] is Map?Map<String,dynamic>.from(data['control']):<String,dynamic>{};
+      final tasks=data['tasks'] is List?List<Map<String,dynamic>>.from(data['tasks']):<Map<String,dynamic>>[];
+      final referrals=data['referrals'] is List?List<Map<String,dynamic>>.from(data['referrals']):<Map<String,dynamic>>[];
+      final transactions=data['transactions'] is List?List<Map<String,dynamic>>.from(data['transactions']):<Map<String,dynamic>>[];
+      final redemptions=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
+      final verifications=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
+      final restrictions=data['restrictions'] is List?List<Map<String,dynamic>>.from(data['restrictions']):<Map<String,dynamic>>[];
+      final specialTasks=data['special_tasks'] is List?List<Map<String,dynamic>>.from(data['special_tasks']):<Map<String,dynamic>>[];
+      final accountStatus=control['account_status']?.toString()??'active';
+      return ListView(padding:const EdgeInsets.only(bottom:24),children:[
+        pageHeader('ملف المستخدم',subtitle:'${username(profile)} • ${publicId(profile)}',
+          onBack:()=>setState(()=>screen='accounts'),
+          trailing:FilledButton.icon(
+            onPressed:()=>setState(()=>screen='actions'),
+            icon:const Icon(Icons.tune,size:16),label:const Text('إجراءات',style:TextStyle(fontSize:11)),
+            style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:bg,padding:const EdgeInsets.symmetric(horizontal:11,vertical:9)),
+          )),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Container(
+          padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF34445B))),
+          child:Row(children:[
+            const CircleAvatar(radius:23,backgroundColor:Color(0x223B82F6),child:Icon(Icons.person,color:blue,size:24)),
+            const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(username(profile),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
+              Text('رقم المستخدم: ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:10)),
+            ])),
+            Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(
+              color:accountStatus=='active'?green.withOpacity(.13):yellow.withOpacity(.13),borderRadius:BorderRadius.circular(20)),
+              child:Text(accountStatus=='active'?'نشط':accountStatus=='blocked'?'محظور':'محذوف',
+                style:TextStyle(color:accountStatus=='active'?green:yellow,fontSize:10,fontWeight:FontWeight.w800))),
+          ]),
+        )),
+        const SizedBox(height:10),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Row(children:[
+          for(final item in [('overview','نظرة عامة',Icons.dashboard_outlined),('account','الحساب',Icons.person_outline),('activity','النشاط',Icons.timeline_outlined),('wallet','المحفظة',Icons.account_balance_wallet_outlined)])
+            Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:5),child:OutlinedButton(
+              onPressed:()=>setState(()=>profileTab=item.$1),
+              style:OutlinedButton.styleFrom(
+                backgroundColor:profileTab==item.$1?blue.withOpacity(.18):panel,
+                foregroundColor:profileTab==item.$1?Colors.white:muted,
+                side:BorderSide(color:profileTab==item.$1?blue:const Color(0xFF34445B)),
+                padding:const EdgeInsets.symmetric(horizontal:3,vertical:10),
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),
+              ),
+              child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Icon(item.$3,size:16),const SizedBox(height:3),
+                Text(item.$2,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w700)),
+              ]),
+            ))),
+        ])),
+        const SizedBox(height:10),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:_profileTabContent(
+          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,specialTasks)),
+      ]);
+    }));
+  }
+
+  Widget _profileTabContent(String tab,Map<String,dynamic> profile,Map<String,dynamic> wallet,
+    Map<String,dynamic> control,List<Map<String,dynamic>> tasks,List<Map<String,dynamic>> referrals,
+    List<Map<String,dynamic>> transactions,List<Map<String,dynamic>> redemptions,
+    List<Map<String,dynamic>> verifications,List<Map<String,dynamic>> restrictions,List<Map<String,dynamic>> specialTasks) {
+    if(tab=='overview')return Column(children:[
+      Row(children:[
+        Expanded(child:_profileMetric('المهام',tasks.length.toString(),blue)),
+        const SizedBox(width:7),Expanded(child:_profileMetric('الإحالات',referrals.length.toString(),purple)),
+        const SizedBox(width:7),Expanded(child:_profileMetric('طلبات الاستبدال',redemptions.length.toString(),yellow)),
+      ]),
+      const SizedBox(height:8),
+      Row(children:[
+        Expanded(child:_profileMetric('الرصيد المتاح',points(wallet['available_points']),green)),
+        const SizedBox(width:7),Expanded(child:_profileMetric('الرصيد المحجوز',points(wallet['reserved_points']),blue)),
+        const SizedBox(width:7),Expanded(child:_profileMetric('إجمالي الحركات',transactions.length.toString(),purple)),
+      ]),
+      const SizedBox(height:9),
+      _detailCard('الحالة والإدارة',[
+        'الحساب: ${control['account_status']??'نشط'}',
+        'المحفظة: ${control['wallet_frozen']==true?'مجمّدة':'نشطة'}',
+        'الشارة: ${control['badge']??'بدون شارة'}',
+        'تاريخ التسجيل: ${profile['created_at']??'—'}',
+      ]),
+      if((control['admin_note']??'').toString().isNotEmpty)_detailCard('ملاحظة المشرف',[control['admin_note'].toString()]),
+    ]);
+    if(tab=='account')return Column(children:[
+      _detailCard('بيانات الحساب',[
+        'اسم المستخدم: ${username(profile)}','رقم المستخدم: ${publicId(profile)}',
+        'الاسم: ${profile['first_name']??'—'} ${profile['last_name']??''}',
+        'الهاتف: ${profile['phone']??'—'}','المدينة: ${profile['city']??'—'}',
+        'اللغة: ${profile['preferred_language']??'—'}','رمز الإحالة: ${profile['referral_code']??'—'}',
+      ]),
+      _detailCard('طلبات التحقق',verifications.isEmpty?['لا توجد طلبات تحقق مسجلة.']:
+        verifications.map((v)=>'${v['status']} • ${v['created_at']} • ${v['review_reason']??'—'}').toList()),
+      _detailCard('قيود الخدمات',restrictions.isEmpty?['لا توجد قيود مسجلة.']:
+        restrictions.map((r)=>'${r['service_key']} • ${r['reason']} • ${r['revoked_at']==null?'ساري/قد يكون منتهياً':'مرفوع'}').toList()),
+    ]);
+    if(tab=='activity')return Column(children:[
+      _detailCard('إنجازات المهام',tasks.isEmpty?['لا توجد إنجازات.']:
+        tasks.take(30).map((t)=>'${t['title_ar']??'مهمة'} • ${t['status']} • ${t['completed_at']}').toList()),
+      _detailCard('الإحالات',referrals.isEmpty?['لا توجد إحالات.']:
+        referrals.take(30).map((r)=>'${r['referred_username']??r['referred_public_id']??'مستخدم'} • ${r['status']}').toList()),
+      _detailCard('المهام الخاصة',specialTasks.isEmpty?['لا توجد مهام خاصة مسندة.']:
+        specialTasks.map((t)=>'${t['title']} • ${t['reward_points']} نقطة • ${t['status']}').toList()),
+    ]);
+    return Column(children:[
+      Row(children:[
+        Expanded(child:_profileMetric('متاح',points(wallet['available_points']),green)),
+        const SizedBox(width:8),Expanded(child:_profileMetric('محجوز',points(wallet['reserved_points']),yellow)),
+        const SizedBox(width:8),Expanded(child:_profileMetric('مجمّد',control['wallet_frozen']==true?'نعم':'لا',purple)),
+      ]),
+      const SizedBox(height:8),
+      _detailCard('سجل المعاملات',transactions.isEmpty?['لا توجد معاملات.']:
+        transactions.take(40).map((t)=>'${t['transaction_type']} • ${t['points']} نقطة • ${t['created_at']}').toList()),
+      _detailCard('طلبات الاستبدال',redemptions.isEmpty?['لا توجد طلبات.']:
+        redemptions.map((r)=>'${r['title_ar']??'مكافأة'} • ${r['points_spent']} نقطة • ${r['status']}').toList()),
+    ]);
+  }
+
+  Widget _profileMetric(String title,String value,Color accent)=>Container(
+    padding:const EdgeInsets.all(10),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF34445B))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(value,style:TextStyle(color:accent,fontWeight:FontWeight.w900,fontSize:17),maxLines:1,overflow:TextOverflow.ellipsis),
+      const SizedBox(height:3),Text(title,style:const TextStyle(color:muted,fontSize:9),maxLines:2),
+    ]));
+
+  Widget _detailCard(String title,List<String> lines)=>Container(
+    width:double.infinity,margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(12),
+    decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)),
+      const Divider(color:Color(0xFF34445B),height:15),
+      ...lines.map((line)=>Padding(padding:const EdgeInsets.only(bottom:6),child:Text(line,style:const TextStyle(color:muted,fontSize:10,height:1.4)))),
+    ]));
+
+  Widget actionButton(String title,IconData icon,Color color,VoidCallback onTap)=>Padding(
+    padding:const EdgeInsets.only(bottom:7),
+    child:OutlinedButton.icon(
+      onPressed:onTap,icon:Icon(icon,size:17,color:color),
+      label:Align(alignment:Alignment.centerRight,child:Text(title,style:const TextStyle(fontSize:11))),
+      style:OutlinedButton.styleFrom(
+        foregroundColor:Colors.white,backgroundColor:const Color(0xFF1D2A3D),
+        side:const BorderSide(color:Color(0xFF34445B)),
+        alignment:Alignment.centerRight,padding:const EdgeInsets.symmetric(horizontal:11,vertical:11),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),
+      ),
+    ));
+
+  Widget actionGroup(String title,IconData icon,List<Widget> children)=>Container(
+    margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(12),
+    decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[Icon(icon,color:blue,size:18),const SizedBox(width:7),Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:12))]),
+      const Divider(color:Color(0xFF34445B),height:18),
+      ...children,
+    ]));
+
+  Widget actionsPage() {
+    final user=selectedUser!;
+    final id=user['id'].toString();
+    return Container(color:bg,child:ListView(padding:const EdgeInsets.fromLTRB(14,10,14,24),children:[
+      pageHeader('إجراءات المستخدم',subtitle:'${username(user)} • ${publicId(user)}',onBack:()=>setState(()=>screen='profile')),
+      Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+        child:Row(children:[const Icon(Icons.person_pin,color:blue,size:22),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(username(user),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+          Text('رقم المستخدم: ${publicId(user)}',style:const TextStyle(color:muted,fontSize:10)),
+        ]))])),
+      const SizedBox(height:10),
+      actionGroup('الحساب والتوثيق',Icons.verified_user_outlined,[
+        actionButton('تعديل بيانات الحساب',Icons.edit_outlined,blue,_editUser),
+        actionButton('مراجعة طلب التحقق (قبول / رفض)',Icons.fact_check_outlined,green,_reviewVerification),
+        actionButton('حظر الحساب',Icons.block,yellow,()=>_accountAction('block_account')),
+        actionButton('رفع حظر الحساب',Icons.lock_open_outlined,green,()=>_accountAction('unblock_account')),
+        actionButton('حذف الحساب مع حفظ السجلات',Icons.delete_forever_outlined,const Color(0xFFF87171),_deleteAccount),
+      ]),
+      actionGroup('القيود والصلاحيات',Icons.security_outlined,[
+        actionButton('تقييد مهمة أو الاستبيانات أو العروض أو خدمة محددة',Icons.rule_outlined,yellow,_serviceRestriction),
+        actionButton('رفع قيد عن خدمة',Icons.remove_moderator_outlined,green,_removeServiceRestriction),
+        actionButton('تقييد جميع خدمات التطبيق',Icons.no_accounts_outlined,const Color(0xFFF87171),_restrictAll),
+      ]),
+      actionGroup('المحفظة والاستبدال',Icons.account_balance_wallet_outlined,[
+        actionButton('إضافة أو خصم نقاط',Icons.add_card_outlined,green,_adjustWallet),
+        actionButton('تجميد رصيد المحفظة',Icons.ac_unit_outlined,yellow,()=>_walletFreeze(true)),
+        actionButton('إلغاء تجميد الرصيد',Icons.wb_sunny_outlined,green,()=>_walletFreeze(false)),
+        actionButton('مراجعة طلبات الاستبدال (قبول / رفض)',Icons.redeem_outlined,blue,_manageRedemptions),
+      ]),
+      actionGroup('المكافآت والتواصل',Icons.card_giftcard_outlined,[
+        actionButton('منح مكافأة نقاط خاصة',Icons.redeem_outlined,green,_grantPoints),
+        actionButton('إسناد مهمة خاصة',Icons.assignment_add_outlined,blue,_createSpecialTask),
+        actionButton('تعيين شارة موثّق / VIP / مؤثر / وكيل',Icons.workspace_premium_outlined,yellow,_setBadge),
+        actionButton('إضافة أو تعديل ملاحظة إدارية',Icons.sticky_note_2_outlined,purple,_setNote),
+      ]),
+      actionGroup('الأمان والحماية',Icons.shield_outlined,[
+        actionButton('تسجيل حظر جهاز',Icons.phonelink_lock_outlined,yellow,()=>_blockIdentifier('device')),
+        actionButton('تسجيل حظر عنوان IP',Icons.language_outlined,yellow,()=>_blockIdentifier('ip')),
+        const Text('ملاحظة: تسجيل الحظر في قاعدة البيانات لا يفرض منع الجهاز أو IP على تسجيل الدخول قبل ربط نقطة التحقق بهوية الجهاز والشبكة في تطبيق المستخدم.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
+      ]),
+      actionGroup('السجل والتصدير',Icons.history_outlined,[
+        actionButton('عرض سجل إجراءات هذا المستخدم',Icons.history,blue,_showAudit),
+        actionButton('تصدير بيانات المستخدم بصيغة CSV (نسخ)',Icons.file_download_outlined,green,_exportUser),
+      ]),
+    ]));
+  }
+
+  Future<bool> confirm(String title,String message,{String yes='تأكيد'}) async {
+    return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(title),content:Text(message),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(yes)),
+      ],
+    ))??false;
+  }
+
+  Future<void> runUserAction(String action,{Map<String,dynamic> payload=const {}}) async {
+    try {
+      await Supabase.instance.client.rpc('admin_user_action',params:{
+        'p_user_id':selectedUser!['id'],'p_action':action,'p_payload':payload,
+      });
+      toast('تم تنفيذ الإجراء وتسجيله في سجل العمليات.');
+      refreshAll();
+    } catch(e) { toast('تعذر تنفيذ الإجراء: $e'); }
+  }
+
+  Future<void> _editUser() async {
+    final data=(await profileFuture)['profile'] as Map;
+    final first=TextEditingController(text:data['first_name']?.toString()??'');
+    final last=TextEditingController(text:data['last_name']?.toString()??'');
+    final phone=TextEditingController(text:data['phone']?.toString()??'');
+    final city=TextEditingController(text:data['city']?.toString()??'');
+    final postal=TextEditingController(text:data['postal_code']?.toString()??'');
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('تعديل بيانات المستخدم'),
+      content:SizedBox(width:430,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:first,decoration:const InputDecoration(labelText:'الاسم الشخصي')),
+        TextField(controller:last,decoration:const InputDecoration(labelText:'النسب')),
+        TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'الهاتف')),
+        TextField(controller:city,decoration:const InputDecoration(labelText:'المدينة')),
+        TextField(controller:postal,decoration:const InputDecoration(labelText:'الرمز البريدي')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ'))],
+    ))??false;
+    if(ok){
+      try{
+        await Supabase.instance.client.rpc('admin_update_user_profile',params:{
+          'p_user_id':selectedUser!['id'],'p_first_name':first.text.trim(),'p_last_name':last.text.trim(),
+          'p_phone':phone.text.trim(),'p_city':city.text.trim(),'p_postal_code':postal.text.trim(),
+        });
+        toast('تم تحديث بيانات الحساب.');refreshAll();
+      }catch(e){toast('تعذر تعديل البيانات: $e');}
+    }
+    first.dispose();last.dispose();phone.dispose();city.dispose();postal.dispose();
+  }
+
+  Future<void> _adjustWallet() async {
+    final amount=TextEditingController(),reason=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('إضافة أو خصم نقاط'),
+      content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(signed:true),decoration:const InputDecoration(labelText:'النقاط (+ إضافة / - خصم)')),
+        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'السبب (5 أحرف على الأقل)')),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تنفيذ'))],
+    ))??false;
+    if(ok){
+      try{
+        await Supabase.instance.client.rpc('admin_adjust_user_wallet',params:{
+          'p_user_id':selectedUser!['id'],'p_points':int.parse(amount.text.trim()),'p_reason':reason.text.trim(),
+        });
+        toast('تم تعديل الرصيد وتسجيل المعاملة.');refreshAll();
+      }catch(e){toast('تعذر تعديل الرصيد: $e');}
+    }
+    amount.dispose();reason.dispose();
+  }
+
+  Future<void> _grantPoints() async {
+    final amount=TextEditingController(),reason=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('منح مكافأة نقاط خاصة'),
+      content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد النقاط')),
+        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب المكافأة')),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('منح المكافأة'))],
+    ))??false;
+    if(ok){
+      try{await runUserAction('grant_points',payload:{'points':int.parse(amount.text.trim()),'reason':reason.text.trim()});}
+      catch(e){toast('تعذر منح المكافأة: $e');}
+    }
+    amount.dispose();reason.dispose();
+  }
+
+  Future<void> _walletFreeze(bool freeze) async {
+    final ok=await confirm(freeze?'تجميد المحفظة':'إلغاء تجميد المحفظة',
+      freeze?'سيُمنع المستخدم من تنفيذ عمليات الاستبدال أثناء التجميد.':'سيُسمح للمستخدم باستخدام محفظته مجدداً.',
+      yes:freeze?'تجميد':'إلغاء التجميد');
+    if(ok)await runUserAction(freeze?'wallet_freeze':'wallet_unfreeze');
+  }
+
+  Future<void> _accountAction(String action) async {
+    String duration='876000h';
+    if(action=='block_account'){
+      final ctl=TextEditingController(text:'876000');
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('مدة حظر الحساب'),
+        content:TextField(controller:ctl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد الساعات (876000 للحظر الطويل)')),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('متابعة'))],
+      ))??false;
+      if(!ok){ctl.dispose();return;}
+      duration='${int.tryParse(ctl.text.trim())??876000}h';ctl.dispose();
+    }
+    final ok=await confirm(action=='block_account'?'تأكيد حظر الحساب':'رفع حظر الحساب',
+      action=='block_account'?'سيُمنع المستخدم من تسجيل الدخول خلال المدة المحددة.':'سيُسمح للمستخدم بتسجيل الدخول مجدداً.');
+    if(!ok)return;
+    try{
+      await Supabase.instance.client.functions.invoke('admin-user-account',body:{
+        'user_id':selectedUser!['id'],'action':action,if(action=='block_account')'duration':duration,
+      });
+      toast(action=='block_account'?'تم حظر الحساب.':'تم رفع حظر الحساب.');
+      refreshAll();
+    }catch(e){toast('تعذر تغيير حالة الحساب: $e');}
+  }
+
+  Future<void> _deleteAccount() async {
+    final ok=await confirm('حذف حساب المستخدم',
+      'سيتم إيقاف وصول الحساب وإخفاء بياناته الشخصية مع الاحتفاظ بالسجلات المالية والإدارية المرتبطة به. هذا حذف منطقي وليس محواً تاريخياً للسجلات.',
+      yes:'حذف الحساب');
+    if(!ok)return;
+    try{
+      await Supabase.instance.client.functions.invoke('admin-user-account',body:{
+        'user_id':selectedUser!['id'],'action':'delete_account',
+      });
+      toast('تم تعطيل الحساب وإخفاء بياناته الشخصية مع حفظ السجلات.');
+      refreshAll();
+    }catch(e){toast('تعذر حذف الحساب: $e');}
+  }
+
+  Future<void> _serviceRestriction() async {
+    String service='tasks';String duration='24';final reason=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('تقييد خدمة للمستخدم'),
+      content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButtonFormField<String>(value:service,decoration:const InputDecoration(labelText:'الخدمة'),
+          items:const[
+            DropdownMenuItem(value:'app',child:Text('جميع خدمات التطبيق')),
+            DropdownMenuItem(value:'tasks',child:Text('جميع المهام')),
+            DropdownMenuItem(value:'surveys',child:Text('الاستبيانات')),
+            DropdownMenuItem(value:'offers',child:Text('العروض')),
+            DropdownMenuItem(value:'offerwall',child:Text('Offerwall.GG')),
+            DropdownMenuItem(value:'cpx_research',child:Text('CPX Research')),
+            DropdownMenuItem(value:'cpalead',child:Text('CPAlead')),
+            DropdownMenuItem(value:'tplayad',child:Text('TPlayAd')),
+            DropdownMenuItem(value:'store',child:Text('المتجر بالكامل')),
+            DropdownMenuItem(value:'store:mobile_topup',child:Text('شحن الهاتف')),
+            DropdownMenuItem(value:'store:game_topup',child:Text('شحن الألعاب')),
+            DropdownMenuItem(value:'store:gift_card',child:Text('بطاقات الهدايا')),
+            DropdownMenuItem(value:'store:voucher',child:Text('القسائم')),
+            DropdownMenuItem(value:'store:subscription',child:Text('الاشتراكات')),
+            DropdownMenuItem(value:'wallet',child:Text('عمليات المحفظة والاستبدال')),
+          ],onChanged:(v)=>setDialog(()=>service=v??'tasks')),
+        TextField(controller:duration,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المدة بالساعات (فارغ أو 0 = دون نهاية)')),
+        TextField(controller:reason,maxLines:2,decoration:const InputDecoration(labelText:'سبب التقييد')),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تطبيق التقييد'))],
+    )))??false;
+    if(ok){
+      final hours=int.tryParse(duration);
+      final ends=hours==null||hours<=0?null:DateTime.now().toUtc().add(Duration(hours:hours)).toIso8601String();
+      await runUserAction('service_restrict',payload:{'service_key':service,'reason':reason.text.trim(),'ends_at':ends});
+    }
+    reason.dispose();
+  }
+
+  Future<void> _removeServiceRestriction() async {
+    final ctl=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('رفع قيد خدمة'),
+      content:TextField(controller:ctl,decoration:const InputDecoration(labelText:'مفتاح الخدمة مثل tasks أو store أو cpx_research')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('رفع القيد'))],
+    ))??false;
+    if(ok)await runUserAction('service_unrestrict',payload:{'service_key':ctl.text.trim()});
+    ctl.dispose();
+  }
+
+  Future<void> _restrictAll() async {
+    final reason=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('تقييد جميع الخدمات'),
+      content:TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب التقييد')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تقييد'))],
+    ))??false;
+    if(ok)await runUserAction('service_restrict',payload:{'service_key':'app','reason':reason.text.trim(),'ends_at':null});
+    reason.dispose();
+  }
+
+  Future<void> _reviewVerification() async {
+    final data=await profileFuture;
+    final rows=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
+    final pending=rows.where((r)=>r['status']=='pending').toList();
+    if(pending.isEmpty){toast('لا يوجد طلب تحقق معلق لهذا المستخدم.');return;}
+    final request=pending.first;String status='approved';final reason=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('مراجعة توثيق الهوية'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('تاريخ الطلب: ${request['created_at']}'),
+        DropdownButtonFormField<String>(value:status,decoration:const InputDecoration(labelText:'القرار'),
+          items:const[DropdownMenuItem(value:'approved',child:Text('قبول التوثيق')),DropdownMenuItem(value:'rejected',child:Text('رفض التوثيق'))],
+          onChanged:(v)=>setDialog(()=>status=v??'approved')),
+        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب الرفض / ملاحظة')),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ القرار'))],
+    )))??false;
+    if(ok)await runUserAction('verification_review',payload:{
+      'verification_id':request['id'],'status':status,'reason':reason.text.trim(),
+    });
+    reason.dispose();
+  }
+
+  Future<void> _manageRedemptions() async {
+    final data=await profileFuture;
+    final rows=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
+    final pending=rows.where((r)=>r['status']=='pending').toList();
+    if(pending.isEmpty){toast('لا توجد طلبات استبدال معلقة.');return;}
+    final chosen=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('طلبات الاستبدال المعلقة'),
+      content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:pending.map((r)=>ListTile(
+        title:Text(r['title_ar']?.toString()??'مكافأة'),
+        subtitle:Text('${r['points_spent']} نقطة • ${r['created_at']}'),
+        onTap:()=>Navigator.pop(ctx,r),
+      )).toList())),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إغلاق'))],
+    ));
+    if(chosen==null)return;
+    final action=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('قرار طلب الاستبدال'),
+      content:Text(chosen['title_ar']?.toString()??'طلب استبدال'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,'reject'),child:const Text('رفض وإرجاع النقاط')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,'approve'),child:const Text('قبول')),
+      ],
+    ));
+    if(action==null)return;
+    final note=TextEditingController();
+    if(action=='reject'){
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('سبب الرفض'),
+        content:TextField(controller:note,maxLines:3,decoration:const InputDecoration(labelText:'ملاحظة الرفض')),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تأكيد الرفض'))],
+      ))??false;
+      if(!ok){note.dispose();return;}
+    }
+    try{
+      await Supabase.instance.client.rpc('admin_process_reward_redemption',params:{
+        'p_redemption_id':chosen['id'],'p_action':action,'p_admin_note':note.text.trim().isEmpty?null:note.text.trim(),
+      });
+      toast('تم تحديث طلب الاستبدال.');refreshAll();
+    }catch(e){toast('تعذر معالجة طلب الاستبدال: $e');}
+    note.dispose();
+  }
+
+  Future<void> _setBadge() async {
+    String badge='none';
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('تعيين شارة المستخدم'),
+      content:DropdownButtonFormField<String>(value:badge,decoration:const InputDecoration(labelText:'النوع'),
+        items:const[
+          DropdownMenuItem(value:'none',child:Text('بدون شارة')),
+          DropdownMenuItem(value:'verified',child:Text('موثّق')),
+          DropdownMenuItem(value:'vip',child:Text('VIP')),
+          DropdownMenuItem(value:'influencer',child:Text('مؤثر')),
+          DropdownMenuItem(value:'agent',child:Text('وكيل')),
+        ],onChanged:(v)=>setDialog(()=>badge=v??'none')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ الشارة'))],
+    )))??false;
+    if(ok)await runUserAction('badge_set',payload:{'badge':badge});
+  }
+
+  Future<void> _setNote() async {
+    final data=await profileFuture;
+    final control=data['control'] is Map?Map<String,dynamic>.from(data['control']):<String,dynamic>{};
+    final note=TextEditingController(text:control['admin_note']?.toString()??'');
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('ملاحظة إدارية'),
+      content:TextField(controller:note,maxLines:5,maxLength:2000,decoration:const InputDecoration(labelText:'ملاحظة داخلية لا تظهر للمستخدم')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ'))],
+    ))??false;
+    if(ok)await runUserAction('note_set',payload:{'note':note.text.trim()});
+    note.dispose();
+  }
+
+  Future<void> _createSpecialTask() async {
+    final title=TextEditingController(),description=TextEditingController(),reward=TextEditingController(text:'50');
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('إسناد مهمة خاصة'),
+      content:SizedBox(width:430,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان المهمة')),
+        TextField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'الوصف والتعليمات')),
+        TextField(controller:reward,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مكافأة الإنجاز بالنقاط')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('إسناد المهمة'))],
+    ))??false;
+    if(ok)await runUserAction('special_task_create',payload:{
+      'title':title.text.trim(),'description':description.text.trim(),'reward_points':int.tryParse(reward.text.trim())??0,
+    });
+    title.dispose();description.dispose();reward.dispose();
+  }
+
+  Future<void> _blockIdentifier(String type) async {
+    final identifier=TextEditingController(),reason=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(type=='ip'?'تسجيل حظر عنوان IP':'تسجيل حظر جهاز'),
+      content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:identifier,decoration:InputDecoration(labelText:type=='ip'?'عنوان IP':'معرّف الجهاز')),
+        TextField(controller:reason,maxLines:2,decoration:const InputDecoration(labelText:'سبب الحظر')),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تسجيل الحظر'))],
+    ))??false;
+    if(ok)await runUserAction('identifier_block',payload:{
+      'identifier_type':type,'identifier':identifier.text.trim(),'reason':reason.text.trim(),
+    });
+    identifier.dispose();reason.dispose();
+  }
+
+  Future<void> _showAudit() async {
+    try{
+      final raw=await Supabase.instance.client.rpc('admin_list_audit_logs',params:{'p_limit':500});
+      final rows=List<Map<String,dynamic>>.from(raw as List).where((r)=>r['target_id']?.toString()==selectedUser!['id'].toString()).toList();
+      if(!mounted)return;
+      await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:panel,
+        builder:(ctx)=>SafeArea(child:SizedBox(height:MediaQuery.sizeOf(ctx).height*.75,child:ListView(padding:const EdgeInsets.all(14),children:[
+          const Text('سجل إجراءات المستخدم',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
+          const SizedBox(height:10),
+          if(rows.isEmpty)const Text('لا توجد عمليات إدارية مسجلة لهذا المستخدم.',style:TextStyle(color:muted)),
+          ...rows.map((r)=>ListTile(
+            title:Text(r['action']?.toString()??'إجراء',style:const TextStyle(color:Colors.white,fontSize:11)),
+            subtitle:Text('${r['created_at']} • ${r['actor_role']}',style:const TextStyle(color:muted,fontSize:9)),
+            trailing:const Icon(Icons.history,color:blue,size:17),
+          )),
+        ]))));
+    }catch(e){toast('تعذر تحميل سجل العمليات: $e');}
+  }
+
+  Future<void> _exportUser() async {
+    try{
+      final data=await profileFuture;
+      final rows=<List<String>>[['section','field','value']];
+      void addMap(String section,dynamic raw){
+        if(raw is Map)for(final e in raw.entries){rows.add([section,e.key,e.value?.toString()??'']);}
+      }
+      addMap('profile',data['profile']);addMap('wallet',data['wallet']);addMap('control',data['control']);
+      for(final key in ['transactions','tasks','referrals','redemptions','verifications','restrictions','special_tasks']){
+        final list=data[key];if(list is List)for(final item in list){if(item is Map)addMap(key,item);}
+      }
+      String csvField(String value)=>'"'+value.replaceAll('"','""').replaceAll('\n',' ')+'"';
+      final csv=rows.map((r)=>r.map(csvField).join(',')).join('\n');
+      await Clipboard.setData(ClipboardData(text:csv));
+      toast('تم نسخ بيانات CSV. يمكنك لصقها في ملف جداول.');
+    }catch(e){toast('تعذر تجهيز التصدير: $e');}
+  }
+
+  Widget riskPage() {
+    return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:riskFuture,builder:(context,snapshot){
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snapshot.hasError)return Center(child:Text('تعذر تحميل مركز المخاطر: ${snapshot.error}',style:const TextStyle(color:muted)));
+      final data=snapshot.data??{};
+      final items=data['items'] is List?List<Map<String,dynamic>>.from(data['items']):<Map<String,dynamic>>[];
+      return ListView(padding:const EdgeInsets.all(14),children:[
+        pageHeader('مركز المخاطر',subtitle:'إشارات للمراجعة البشرية وليست حكماً تلقائياً',onBack:()=>setState(()=>screen='hub')),
+        _profileMetric('إشارات تحتاج مراجعة',points(data['total']),yellow),
+        const SizedBox(height:10),
+        if(items.isEmpty)_detailCard('الحالة',['لا توجد إشارات مطابقة حالياً. هذا لا يثبت خلو جميع الحسابات من المخاطر.']),
+        ...items.map((item)=>Card(color:panel,child:ListTile(
+          title:Text(item['reason']?.toString()??'إشارة مخاطر',style:const TextStyle(color:Colors.white,fontSize:12)),
+          subtitle:Text('${item['provider']??'—'} • ${item['processing_status']??'—'} • ${item['created_at']??'—'}',style:const TextStyle(color:muted,fontSize:10)),
+          trailing:Text(points(item['recent_count']),style:const TextStyle(color:yellow,fontWeight:FontWeight.w900)),
+          onTap:(){
+            final id=item['user_id']?.toString();
+            if(id!=null)Supabase.instance.client.rpc('admin_list_users',params:{'p_search':null,'p_status':'all','p_limit':500}).then((raw){
+              final list=List<Map<String,dynamic>>.from(raw as List);
+              final match=list.where((u)=>u['id'].toString()==id).toList();
+              if(match.isNotEmpty&&mounted)openProfile(match.first);
+            });
+          },
+        ))),
+      ]);
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if(!{'owner','admin'}.contains(widget.role))return const Center(child:Text('لا تملك صلاحية إدارة المستخدمين.'));
+    switch(screen){
+      case 'accounts':return userList(false);
+      case 'wallets':return userList(true);
+      case 'risk':return riskPage();
+      case 'profile':return selectedUser==null?hub():profilePage();
+      case 'actions':return selectedUser==null?hub():actionsPage();
+      default:return hub();
+    }
   }
 }
 
