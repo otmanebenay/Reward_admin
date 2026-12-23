@@ -2033,7 +2033,10 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
       const SizedBox(height:12),FilledButton.icon(onPressed:reload,icon:const Icon(Icons.refresh),label:const Text('إعادة المحاولة')),
     ])));
     final payload=snapshot.data??<String,dynamic>{};
-    return selectedSection==null?overview(obj(payload['current'])):details(obj(payload['current']),obj(payload['previous']));
+    final current=obj(payload['current']), previous=obj(payload['previous']);
+    current['referral_points']=payload['referral_points'];
+    previous['referral_points']=payload['previous_referral_points'];
+    return selectedSection==null?overview(current):details(current,previous);
   }));
 }
 
