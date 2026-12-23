@@ -1,3 +1,11 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:math' as math;
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 void pushAdminDetailPage(
   BuildContext context, {
   required String title,
@@ -81,13 +89,6 @@ Future<T?> showAdminPage<T>({
   ));
 }
 
-import 'dart:async';
-import 'dart:typed_data';
-import 'dart:math' as math;
-import 'package:image_picker/image_picker.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 const adminSections = <AdminSection>[
   AdminSection('نظرة عامة', Icons.dashboard_outlined, null),
@@ -1588,7 +1589,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final rows=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
     final pending=rows.where((r)=>r['status']=='pending').toList();
     if(pending.isEmpty){toast('لا توجد طلبات استبدال معلقة.');return;}
-    final chosen=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
+    final chosen=await showAdminPage<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('طلبات الاستبدال المعلقة'),
       content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:pending.map((r)=>ListTile(
         title:Text(r['title_ar']?.toString()??'مكافأة'),
@@ -1610,7 +1611,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     if(action==null)return;
     final note=TextEditingController();
     if(action=='reject'){
-      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('سبب الرفض'),
         content:TextField(controller:note,maxLines:3,decoration:const InputDecoration(labelText:'ملاحظة الرفض')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
@@ -1699,7 +1700,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final rows=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
     final active=rows.where((r)=>r['revoked_at']==null).toList();
     if(active.isEmpty){toast('لا توجد قيود جهاز أو IP نشطة.');return;}
-    final chosen=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
+    final chosen=await showAdminPage<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('اختيار الحظر المراد رفعه'),
       content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:active.map((r)=>ListTile(
         title:Text('${r['identifier_type']} • ${r['identifier_hint']}'),
@@ -1883,7 +1884,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
       return picked;
     }
 
-    final ok = await showDialog<bool>(
+    final ok = await showAdminPage<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) {
@@ -2206,7 +2207,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
 
   Future<void> finishTopup(Map<String,dynamic> row, bool success) async {
     final note = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(success ? 'اعتماد طلب الشحن' : 'رفض طلب الشحن'),
       content: TextField(controller: note, maxLines: 3,
         decoration: const InputDecoration(labelText: 'ملاحظة المشرف')),
@@ -2455,16 +2456,13 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
             child: ListTile(title: Text(r['subject']?.toString() ?? 'تذكرة'),
               subtitle: Text('${r['status']} • ${r['message'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
               trailing: const Icon(Icons.reply_outlined),
-              onTap: () => showModalBottomSheet(context: context, isScrollControlled: true,
-                builder: (_) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text(r['subject']?.toString() ?? '', style: const TextStyle(fontSize: 19,fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8), Text(r['message']?.toString() ?? ''),
-                    if (r['admin_reply'] != null) ...[const Divider(), const Text('آخر رد'), Text(r['admin_reply'].toString())],
-                    const SizedBox(height: 14),
-                    FilledButton.icon(onPressed: () { Navigator.pop(context); reply(r); },
-                      icon: const Icon(Icons.reply), label: const Text('الرد وتحديث الحالة')),
-                  ]))))),
+              onTap: () => pushAdminDetailPage(context, title: r['subject']?.toString() ?? 'تذكرة دعم', children: [
+                Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(r['message']?.toString() ?? ''))),
+                if (r['admin_reply'] != null) Card(child: ListTile(title: const Text('آخر رد'), subtitle: Text(r['admin_reply'].toString()))),
+                const SizedBox(height: 12),
+                FilledButton.icon(onPressed: () { Navigator.pop(context); reply(r); },
+                  icon: const Icon(Icons.reply), label: const Text('الرد وتحديث الحالة')),
+              ]),
           );
         }));
     })),
@@ -3022,50 +3020,23 @@ void _showAuditDetails(BuildContext context, Map<String, dynamic> row) {
       ? Map<String, dynamic>.from(details)
       : <String, dynamic>{};
   final createdAt = _formatAdminDate(row['created_at']);
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.72,
-        maxChildSize: 0.92,
-        builder: (context, controller) => ListView(
-          controller: controller,
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-          children: [
-            Text(
-              _auditActionLabel(row['action']?.toString()),
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 14),
-            _auditDetailRow('منفذ العملية', _roleLabel(row['actor_role']?.toString())),
-            _auditDetailRow('نوع العنصر', _auditTargetLabel(row['target_type']?.toString())),
-            if (createdAt.isNotEmpty) _auditDetailRow('التاريخ والوقت', createdAt),
-            if (row['actor_user_id'] != null)
-              _auditDetailRow('معرّف المشرف', row['actor_user_id'].toString(), selectable: true),
-            if (row['target_id'] != null)
-              _auditDetailRow('معرّف العنصر', row['target_id'].toString(), selectable: true),
-            if (detailMap.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text('تفاصيل العملية',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 6),
-              ...detailMap.entries.map((entry) => _auditDetailRow(
-                    _fieldLabel(entry.key),
-                    _auditValueLabel(entry.key, entry.value),
-                    selectable: entry.key.toLowerCase().contains('id'),
-                  )),
-            ] else if (details != null) ...[
-              const SizedBox(height: 12),
-              _auditDetailRow('التفاصيل', details.toString(), selectable: true),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
+  pushAdminDetailPage(context, title: _auditActionLabel(row['action']?.toString()), children: [
+    Card(child: Column(children: [
+      _auditDetailRow('منفذ العملية', _roleLabel(row['actor_role']?.toString())),
+      _auditDetailRow('نوع العنصر', _auditTargetLabel(row['target_type']?.toString())),
+      if (createdAt.isNotEmpty) _auditDetailRow('التاريخ والوقت', createdAt),
+      if (row['actor_user_id'] != null) _auditDetailRow('معرّف المشرف', row['actor_user_id'].toString(), selectable: true),
+      if (row['target_id'] != null) _auditDetailRow('معرّف العنصر', row['target_id'].toString(), selectable: true),
+    ])),
+    if (detailMap.isNotEmpty) ...[
+      const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('تفاصيل العملية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+      ...detailMap.entries.map((entry) => Card(child: _auditDetailRow(
+        _fieldLabel(entry.key), _auditValueLabel(entry.key, entry.value),
+        selectable: entry.key.toLowerCase().contains('id'),
+      ))),
+    ] else if (details != null)
+      Card(child: _auditDetailRow('التفاصيل', details.toString(), selectable: true)),
+  ]);
 }
 
 Widget _auditDetailRow(String label, String value, {bool selectable = false}) =>
