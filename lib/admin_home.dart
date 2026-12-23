@@ -397,6 +397,30 @@ class OverviewPage extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: _metric('تنبيهات المخاطر', 'user_risk_signals', Icons.shield_outlined, const Color(0xFFFBBF24))),
           ]),
+          const SizedBox(height: 14),
+          Material(
+            color: _panel,
+            borderRadius: BorderRadius.circular(15),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: onOpenPlatform,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xFF34445B)),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.settings_outlined, color: _blue, size: 23),
+                  SizedBox(width: 11),
+                  Expanded(child: Text('إعدادات وإدارة التطبيق',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                  Icon(Icons.chevron_left, color: _muted),
+                ]),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           const SizedBox(height: 18),
           const Text('نظرة عامة',
             style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
@@ -425,29 +449,6 @@ class OverviewPage extends StatelessWidget {
             HomeAnalyticsDashboard(onOpenSection: onOpenAnalyticsSection),
             const SizedBox(height: 18),
           ],
-          Material(
-            color: _panel,
-            borderRadius: BorderRadius.circular(15),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(15),
-              onTap: onOpenPlatform,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: const Color(0xFF34445B)),
-                ),
-                child: const Row(children: [
-                  Icon(Icons.settings_outlined, color: _blue, size: 23),
-                  SizedBox(width: 11),
-                  Expanded(child: Text('إعدادات وإدارة التطبيق',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
-                  Icon(Icons.chevron_left, color: _muted),
-                ]),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
           const Text('الأرقام تُحمّل مباشرة من قاعدة البيانات. افتح المالية والتقارير لمراجعة تفاصيل الإيرادات.',
             style: TextStyle(color: _muted, fontSize: 11, height: 1.5)),
         ],
