@@ -48,6 +48,7 @@ class _AdminHomeState extends State<AdminHome> {
   int index = 0;
   bool showPlatformManagement = false;
   int refreshVersion = 0;
+  String? analyticsInitialSection;
   Timer? _heartbeatTimer;
   Timer? _autoRefreshTimer;
 
@@ -103,7 +104,7 @@ class _AdminHomeState extends State<AdminHome> {
       case 'التحكم ببطاقات العروض': return OfferProviderSettingsPage(key: key, role: widget.role);
       case 'المشرفون والصلاحيات': return StaffRolesPage(key: key);
       case 'سجل التدقيق': return AuditLogsPage(key: key);
-      case 'مركز الإحصائيات': return AnalyticsCenterPage(key: key);
+      case 'مركز الإحصائيات': return AnalyticsCenterPage(key: key, initialSection: analyticsInitialSection);
       case 'المالية والتقارير': return FinanceReportPage(key: key);
       case 'الإعدادات': return StaticAdminPage(section: s, role: widget.role);
       default: return DataAdminPage(key: key, section: s, role: widget.role);
@@ -149,7 +150,7 @@ class _AdminHomeState extends State<AdminHome> {
       body: showPlatformManagement
           ? PlatformManagementPage(sections: items, onSelect: (section) => setState(() { index = items.indexOf(section); showPlatformManagement = false; }))
           : index == 0
-              ? OverviewPage(role: widget.role, sections: items, onSelect: (section) => setState(() => index = items.indexOf(section)), onOpenPlatform: () => setState(() => showPlatformManagement = true))
+              ? OverviewPage(role: widget.role, sections: items, onSelect: (section) => setState(() => index = items.indexOf(section)), onOpenPlatform: () => setState(() => showPlatformManagement = true), onOpenAnalyticsSection: (section) => setState(() { analyticsInitialSection = section; index = items.indexWhere((item) => item.title == 'مركز الإحصائيات'); }))
               : page(s),
       bottomNavigationBar: widget.role == 'support' ? null : NavigationBar(
         selectedIndex: index < 3 ? index : 0,
@@ -163,6 +164,133 @@ class _AdminHomeState extends State<AdminHome> {
   }
 }
 
+
+class HomeAnalyticsDashboard extends StatefulWidget {
+  const HomeAnalyticsDashboard({super.key, required this.onOpenSection});
+  final ValueChanged<String> onOpenSection;
+  @override
+  State<HomeAnalyticsDashboard> createState() => _HomeAnalyticsDashboardState();
+}
+
+class _HomeAnalyticsDashboardState extends State<HomeAnalyticsDashboard> {
+  static const panel = Color(0xFF263449), muted = Color(0xFFCBD5E1);
+  static const blue = Color(0xFF60A5FA), green = Color(0xFF34D399);
+  static const purple = Color(0xFFC084FC), yellow = Color(0xFFFBBF24);
+  static const sectionNames = ['المستخدمون','العروض والشركات','الإحالات','المهام','التحديات','المالية','المتجر','سلوك المستخدم'];
+  String period = '7d';
+  late Future<Map<String,dynamic>> future;
+
+  @override
+  void initState() { super.initState(); future = load(); }
+
+  DateTimeRange get bounds {
+    final now = DateTime.now();
+    switch (period) {
+      case 'today':
+        final start = DateTime(now.year,now.month,now.day);
+        return DateTimeRange(start:start.toUtc(),end:start.add(const Duration(days:1)).toUtc());
+      case '30d':
+        return DateTimeRange(start:now.subtract(const Duration(days:30)).toUtc(),end:now.toUtc());
+      case 'month':
+        return DateTimeRange(start:DateTime(now.year,now.month,1).toUtc(),end:now.toUtc());
+      default:
+        return DateTimeRange(start:now.subtract(const Duration(days:7)).toUtc(),end:now.toUtc());
+    }
+  }
+
+  Future<Map<String,dynamic>> load() async {
+    final range = bounds;
+    final value = await Supabase.instance.client.rpc('admin_analytics_summary',params:{
+      'p_start':range.start.toIso8601String(),'p_end':range.end.toIso8601String(),
+    });
+    return Map<String,dynamic>.from(value as Map);
+  }
+
+  Map<String,dynamic> obj(dynamic value)=>value is Map?Map<String,dynamic>.from(value):<String,dynamic>{};
+  num val(dynamic value,String key){final v=value is Map?value[key]:null;return v is num?v:num.tryParse(v?.toString()??'')??0;}
+  num providerTotal(dynamic value,String key){
+    if(value is! List)return 0;
+    return value.whereType<Map>().fold<num>(0,(sum,row)=>sum+(row[key] is num?row[key] as num:0));
+  }
+  String fmt(num value)=>value.toStringAsFixed(0);
+
+  Widget stat(String label,String value,Color color,IconData icon)=>Container(
+    padding:const EdgeInsets.all(11),
+    decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Icon(icon,color:color,size:19),const SizedBox(height:7),
+      Text(value,style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900),maxLines:1,overflow:TextOverflow.ellipsis),
+      const SizedBox(height:3),Text(label,style:const TextStyle(color:muted,fontSize:10,height:1.3)),
+    ]));
+
+  @override
+  Widget build(BuildContext context)=>FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,snapshot){
+    if(snapshot.connectionState==ConnectionState.waiting&&!snapshot.hasData){
+      return Container(height:100,alignment:Alignment.center,decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(15)),child:const CircularProgressIndicator());
+    }
+    if(snapshot.hasError){
+      return Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14)),
+        child:Row(children:[const Expanded(child:Text('تعذر تحميل إحصائيات الصفحة الرئيسية من قاعدة البيانات.',style:TextStyle(color:muted,fontSize:12))),
+          IconButton(onPressed:()=>setState(()=>future=load()),icon:const Icon(Icons.refresh,color:blue))]));
+    }
+    final data=snapshot.data??{};
+    final users=obj(data['users']),finance=obj(data['finance']),tasks=obj(data['tasks']),referrals=obj(data['referrals']);
+    final completed=providerTotal(data['providers'],'completed');
+    final cards=[
+      ('إجمالي الحسابات',fmt(val(users,'total')),blue,Icons.people_outline),
+      ('المستخدمون النشطون',fmt(val(users,'active_period')),green,Icons.person_pin_circle_outlined),
+      ('الحسابات الجديدة',fmt(val(users,'new')),purple,Icons.person_add_alt_1_outlined),
+      ('إيرادات العروض', '\$' + val(finance,'gross_usd').toStringAsFixed(2),green,Icons.payments_outlined),
+      ('التحويلات المكتملة',fmt(completed),blue,Icons.check_circle_outline),
+      ('إنجازات المهام',fmt(val(tasks,'total_completions')),yellow,Icons.task_alt_outlined),
+      ('الإحالات',fmt(val(referrals,'total')),purple,Icons.group_add_outlined),
+      ('حصة التطبيق بالنقاط',fmt(val(finance,'app_share_points_recorded')),yellow,Icons.account_balance_outlined),
+    ];
+    final daily=data['daily'] is List?List<Map<String,dynamic>>.from(data['daily'] as List):<Map<String,dynamic>>[];
+    final values=daily.map((row)=>(row['gross_usd'] is num?(row['gross_usd'] as num).toDouble():0.0)).toList();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0xFF3B506B))),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Row(children:[Icon(Icons.insights_rounded,color:blue,size:21),SizedBox(width:8),Expanded(child:Text('ملخص إحصائيات المنصة',style:TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w900)))]),
+          const SizedBox(height:10),
+          DropdownButtonHideUnderline(child:DropdownButton<String>(value:period,isExpanded:true,dropdownColor:panel,style:const TextStyle(color:Colors.white,fontSize:12),
+            items:const[
+              DropdownMenuItem(value:'today',child:Text('اليوم')),
+              DropdownMenuItem(value:'7d',child:Text('آخر 7 أيام')),
+              DropdownMenuItem(value:'30d',child:Text('آخر 30 يوماً')),
+              DropdownMenuItem(value:'month',child:Text('هذا الشهر')),
+            ],onChanged:(v){if(v!=null)setState((){period=v;future=load();});})),
+          GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:cards.length,
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:1.75),
+            itemBuilder:(context,index){final item=cards[index];return stat(item.$1,item.$2,item.$3,item.$4);}),
+          const SizedBox(height:12),
+          const Text('مخطط أداء المنصة',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
+          const SizedBox(height:3),
+          const Text('الإيرادات المكتملة المسجلة خلال الفترة المختارة',style:TextStyle(color:muted,fontSize:10)),
+          const SizedBox(height:7),
+          Container(height:130,width:double.infinity,padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF1D2A3D),borderRadius:BorderRadius.circular(11)),
+            child:CustomPaint(painter:_AnalyticsOverviewPainter(values:values.isEmpty?[0]:values,type:'أعمدة',colors:const [blue,green,yellow,purple]))),
+          const SizedBox(height:12),
+          const Text('أقسام التحليلات',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
+          const SizedBox(height:7),
+          GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:sectionNames.length,
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:2.55),
+            itemBuilder:(context,index){
+              const icons=[Icons.people_alt_outlined,Icons.campaign_outlined,Icons.group_add_outlined,Icons.task_alt_outlined,Icons.emoji_events_outlined,Icons.account_balance_outlined,Icons.storefront_outlined,Icons.insights_outlined];
+              const colors=[blue,green,purple,yellow,Color(0xFFF472B6),green,blue,purple];
+              return Material(color:const Color(0xFF1D2A3D),borderRadius:BorderRadius.circular(11),child:InkWell(borderRadius:BorderRadius.circular(11),
+                onTap:()=>widget.onOpenSection(sectionNames[index]),
+                child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:8),child:Row(children:[
+                  Icon(icons[index],color:colors[index],size:19),const SizedBox(width:7),
+                  Expanded(child:Text(sectionNames[index],maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700))),
+                  const Icon(Icons.chevron_left,color:muted,size:17),
+                ]))));
+            }),
+        ])),
+    ]);
+  });
+}
+
 class OverviewPage extends StatelessWidget {
   const OverviewPage({
     super.key,
@@ -170,11 +298,13 @@ class OverviewPage extends StatelessWidget {
     required this.sections,
     required this.onSelect,
     required this.onOpenPlatform,
+    required this.onOpenAnalyticsSection,
   });
   final String role;
   final List<AdminSection> sections;
   final ValueChanged<AdminSection> onSelect;
   final VoidCallback onOpenPlatform;
+  final ValueChanged<String> onOpenAnalyticsSection;
 
   static const _bg = Color(0xFF111827);
   static const _panel = Color(0xFF263449);
@@ -256,6 +386,10 @@ class OverviewPage extends StatelessWidget {
         children: [
           const Text('لوحة إدارة التطبيق',
             style: TextStyle(color: _muted, fontSize: 12)),
+          if (role != 'support') ...[
+            const SizedBox(height: 12),
+            HomeAnalyticsDashboard(onOpenSection: onOpenAnalyticsSection),
+          ],
           const SizedBox(height: 16),
           const Text('المتابعة اليومية',
             style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
@@ -1749,7 +1883,8 @@ String _formatAdminDate(dynamic value) {
 
 
 class AnalyticsCenterPage extends StatefulWidget {
-  const AnalyticsCenterPage({super.key});
+  const AnalyticsCenterPage({super.key, this.initialSection});
+  final String? initialSection;
   @override
   State<AnalyticsCenterPage> createState() => _AnalyticsCenterPageState();
 }
@@ -1768,7 +1903,7 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
   late Future<Map<String,dynamic>> future;
 
   @override
-  void initState() { super.initState(); future = fetch(); }
+  void initState() { super.initState(); selectedSection = widget.initialSection; future = fetch(); }
 
   DateTimeRange bounds() {
     final now = DateTime.now(), today = DateTime(now.year,now.month,now.day);
