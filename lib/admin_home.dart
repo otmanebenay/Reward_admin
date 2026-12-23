@@ -764,7 +764,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         borderRadius: BorderRadius.circular(13),
         onTap: onTap,
         child: Container(
-          height: 94,
+          height: 86,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
@@ -811,7 +811,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       const SizedBox(height:14),
       GridView.count(
         crossAxisCount:2,shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-        crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:2.05,
+        crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:1.9,
         children:[
           sectionCard('الحسابات والمستخدمون','بحث وفتح ملف المستخدم',Icons.people_alt_outlined,blue,()=>setState(()=>screen='accounts')),
           sectionCard('المحافظ والأرصدة','الأرصدة والحركات المالية',Icons.account_balance_wallet_outlined,green,()=>setState(()=>screen='wallets')),
