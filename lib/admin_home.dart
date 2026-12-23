@@ -1,3 +1,63 @@
+
+/// Opens a long-form admin editor as a dedicated page. Small confirmations
+/// continue to use showDialog so they remain lightweight.
+Future<T?> showAdminPage<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  return Navigator.of(context).push<T>(MaterialPageRoute<T>(
+    builder: (routeContext) {
+      final content = builder(routeContext);
+      if (content is AlertDialog) {
+        final title = content.title;
+        final body = content.content;
+        final actions = content.actions ?? const <Widget>[];
+        return Scaffold(
+          appBar: AppBar(
+            title: title is Text ? title : (title ?? const Text('إجراء إداري')),
+            leading: IconButton(
+              tooltip: 'رجوع',
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => Navigator.of(routeContext).pop(),
+            ),
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              child: body ?? const SizedBox.shrink(),
+            ),
+          ),
+          bottomNavigationBar: actions.isEmpty ? null : SafeArea(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              decoration: const BoxDecoration(
+                color: Color(0xFF17243A),
+                border: Border(top: BorderSide(color: Color(0xFF3B506B))),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 10,
+                runSpacing: 8,
+                children: actions,
+              ),
+            ),
+          ),
+        );
+      }
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('إجراء إداري'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(routeContext).pop(),
+          ),
+        ),
+        body: SafeArea(child: content),
+      );
+    },
+  ));
+}
+
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:math' as math;
@@ -1219,7 +1279,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final phone=TextEditingController(text:data['phone']?.toString()??'');
     final city=TextEditingController(text:data['city']?.toString()??'');
     final postal=TextEditingController(text:data['postal_code']?.toString()??'');
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('تعديل بيانات المستخدم'),
       content:SizedBox(width:430,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:first,decoration:const InputDecoration(labelText:'الاسم الشخصي')),
@@ -1245,7 +1305,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<void> _adjustWallet() async {
     final amount=TextEditingController(),reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('إضافة أو خصم نقاط'),
       content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(signed:true),decoration:const InputDecoration(labelText:'النقاط (+ إضافة / - خصم)')),
@@ -1267,7 +1327,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<void> _grantPoints() async {
     final amount=TextEditingController(),reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('منح مكافأة نقاط خاصة'),
       content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد النقاط')),
@@ -1294,7 +1354,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     String duration='876000h';
     if(action=='block_account'){
       final ctl=TextEditingController(text:'876000');
-      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('مدة حظر الحساب'),
         content:TextField(controller:ctl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد الساعات (876000 للحظر الطويل)')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
@@ -1440,7 +1500,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<void> _restrictAll() async {
     final reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('تقييد جميع الخدمات'),
       content:TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب التقييد')),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
