@@ -319,12 +319,12 @@ class OverviewPage extends StatelessWidget {
         border: Border.all(color: const Color(0xFF34445B)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(11),
+        padding: const EdgeInsets.all(9),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: accent, size: 21),
-            const SizedBox(height: 8),
+            Icon(icon, color: accent, size: 19),
+            const SizedBox(height: 5),
             FutureBuilder<int>(
               future: table == 'support_tickets'
                   ? Supabase.instance.client.rpc('admin_list_support_tickets', params: {}).then((v) => (v as List).length)
@@ -333,7 +333,7 @@ class OverviewPage extends StatelessWidget {
                       : Supabase.instance.client.from(table).count(CountOption.exact),
               builder: (context, snapshot) => Text(
                 snapshot.hasError ? '—' : snapshot.hasData ? snapshot.data.toString() : '…',
-                style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800),
+                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
               ),
             ),
             const SizedBox(height: 3),
@@ -386,10 +386,6 @@ class OverviewPage extends StatelessWidget {
         children: [
           const Text('لوحة إدارة التطبيق',
             style: TextStyle(color: _muted, fontSize: 12)),
-          if (role != 'support') ...[
-            const SizedBox(height: 12),
-            HomeAnalyticsDashboard(onOpenSection: onOpenAnalyticsSection),
-          ],
           const SizedBox(height: 16),
           const Text('المتابعة اليومية',
             style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
@@ -401,7 +397,34 @@ class OverviewPage extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: _metric('تنبيهات المخاطر', 'user_risk_signals', Icons.shield_outlined, const Color(0xFFFBBF24))),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
+          const Text('نظرة عامة',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 9),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 1.68,
+            children: [
+              _metric('إجمالي المستخدمين', 'profiles', Icons.people_outline, _blue),
+              _metric('المهام', 'tasks', Icons.task_alt_outlined, const Color(0xFF34D399)),
+              _metric('المعاملات', 'wallet_transactions', Icons.receipt_long_outlined, const Color(0xFFC084FC)),
+              _metric('الإحالات', 'referrals', Icons.group_add_outlined, const Color(0xFFFBBF24)),
+              _metric('طلبات المتجر', 'reward_redemptions', Icons.redeem_outlined, _blue),
+              _metric('إنجازات المهام', 'task_completions', Icons.fact_check_outlined, const Color(0xFF34D399)),
+            ],
+          ),
+          const SizedBox(height: 18),
+          const Text('ملخص الإحصائيات',
+            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 9),
+          if (role != 'support') ...[
+            HomeAnalyticsDashboard(onOpenSection: onOpenAnalyticsSection),
+            const SizedBox(height: 18),
+          ],
           Material(
             color: _panel,
             borderRadius: BorderRadius.circular(15),
@@ -423,26 +446,6 @@ class OverviewPage extends StatelessWidget {
                 ]),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Text('نظرة عامة',
-            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 9,
-            mainAxisSpacing: 9,
-            childAspectRatio: 1.42,
-            children: [
-              _metric('إجمالي المستخدمين', 'profiles', Icons.people_outline, _blue),
-              _metric('المهام', 'tasks', Icons.task_alt_outlined, const Color(0xFF34D399)),
-              _metric('المعاملات', 'wallet_transactions', Icons.receipt_long_outlined, const Color(0xFFC084FC)),
-              _metric('الإحالات', 'referrals', Icons.group_add_outlined, const Color(0xFFFBBF24)),
-              _metric('طلبات المتجر', 'reward_redemptions', Icons.redeem_outlined, _blue),
-              _metric('إنجازات المهام', 'task_completions', Icons.fact_check_outlined, const Color(0xFF34D399)),
-            ],
           ),
           const SizedBox(height: 12),
           const Text('الأرقام تُحمّل مباشرة من قاعدة البيانات. افتح المالية والتقارير لمراجعة تفاصيل الإيرادات.',
