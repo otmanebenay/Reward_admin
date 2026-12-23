@@ -916,7 +916,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final redemptions=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
       final verifications=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
       final restrictions=data['restrictions'] is List?List<Map<String,dynamic>>.from(data['restrictions']):<Map<String,dynamic>>[];
-      final specialTasks=data['special_tasks'] is List?List<Map<String,dynamic>>.from(data['special_tasks']):<Map<String,dynamic>>[];\n      final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
+      final specialTasks=data['special_tasks'] is List?List<Map<String,dynamic>>.from(data['special_tasks']):<Map<String,dynamic>>[];
+      final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
       final accountStatus=control['account_status']?.toString()??'active';
       return ListView(padding:const EdgeInsets.only(bottom:24),children:[
         pageHeader('ملف المستخدم',subtitle:'${username(profile)} • ${publicId(profile)}',
