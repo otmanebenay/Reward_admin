@@ -1247,7 +1247,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Future<void> _serviceRestriction() async {
-    String service='tasks';String duration='24';final reason=TextEditingController();
+    String service='tasks';final duration=TextEditingController(text:'24');final reason=TextEditingController();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('تقييد خدمة للمستخدم'),
       content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -1276,11 +1276,11 @@ class _UserManagementPageState extends State<UserManagementPage> {
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تطبيق التقييد'))],
     )))??false;
     if(ok){
-      final hours=int.tryParse(duration);
+      final hours=int.tryParse(duration.text.trim());
       final ends=hours==null||hours<=0?null:DateTime.now().toUtc().add(Duration(hours:hours)).toIso8601String();
       await runUserAction('service_restrict',payload:{'service_key':service,'reason':reason.text.trim(),'ends_at':ends});
     }
-    reason.dispose();
+    duration.dispose();reason.dispose();
   }
 
   Future<void> _removeServiceRestriction() async {
