@@ -1,6 +1,8 @@
 name: Build Reward Admin Android APK
 
 on:
+  push:
+    branches: [android-app]
   workflow_dispatch:
 
 permissions:
