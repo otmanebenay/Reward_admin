@@ -1,0 +1,34 @@
+name: Build latest Reward Admin APK
+
+on:
+  push:
+    branches: [android-app]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create . --platforms=android --org=online.rewardapp --project-name=reward_admin
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build apk --release --split-per-abi
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: reward-admin-updated-${{ github.run_number }}
+          name: Reward Admin Updated ${{ github.run_number }}
+          files: build/app/outputs/flutter-apk/*.apk
+          generate_release_notes: false
