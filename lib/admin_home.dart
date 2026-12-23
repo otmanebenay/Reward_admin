@@ -1,3 +1,28 @@
+void pushAdminDetailPage(
+  BuildContext context, {
+  required String title,
+  required List<Widget> children,
+}) {
+  Navigator.of(context).push<void>(MaterialPageRoute(
+    builder: (routeContext) => Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        leading: IconButton(
+          tooltip: 'رجوع',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(routeContext).pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: children,
+        ),
+      ),
+    ),
+  ));
+}
+
 
 /// Opens a long-form admin editor as a dedicated page. Small confirmations
 /// continue to use showDialog so they remain lightweight.
@@ -1691,17 +1716,14 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final raw=await Supabase.instance.client.rpc('admin_list_audit_logs',params:{'p_limit':500});
       final rows=List<Map<String,dynamic>>.from(raw as List).where((r)=>r['target_id']?.toString()==selectedUser!['id'].toString()).toList();
       if(!mounted)return;
-      await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:panel,
-        builder:(ctx)=>SafeArea(child:SizedBox(height:MediaQuery.sizeOf(ctx).height*.75,child:ListView(padding:const EdgeInsets.all(14),children:[
-          const Text('سجل إجراءات المستخدم',style:TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
-          const SizedBox(height:10),
-          if(rows.isEmpty)const Text('لا توجد عمليات إدارية مسجلة لهذا المستخدم.',style:TextStyle(color:muted)),
-          ...rows.map((r)=>ListTile(
-            title:Text(r['action']?.toString()??'إجراء',style:const TextStyle(color:Colors.white,fontSize:11)),
-            subtitle:Text('${r['created_at']} • ${r['actor_role']}',style:const TextStyle(color:muted,fontSize:9)),
-            trailing:const Icon(Icons.history,color:blue,size:17),
-          )),
-        ]))));
+      pushAdminDetailPage(context, title: 'سجل إجراءات المستخدم', children: [
+        if(rows.isEmpty) const ListTile(title: Text('لا توجد عمليات إدارية مسجلة لهذا المستخدم.')),
+        ...rows.map((r)=>Card(child: ListTile(
+          title:Text(r['action']?.toString()??'إجراء'),
+          subtitle:Text('${r['created_at']} • ${r['actor_role']}'),
+          trailing:const Icon(Icons.history,color:Color(0xFF60A5FA),size:17),
+        ))),
+      ]);
     }catch(e){toast('تعذر تحميل سجل العمليات: $e');}
   }
 
@@ -2335,14 +2357,14 @@ class _DataAdminPageState extends State<DataAdminPage> {
                 style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(sub, maxLines: 3, overflow: TextOverflow.ellipsis),
               trailing: trailing ?? const Icon(Icons.chevron_left),
-              onTap: () => showModalBottomSheet(context: context, isScrollControlled: true,
-                builder: (_) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(18),
-                  children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.bold,fontSize: 19)),
-                    ...row.entries.where((e) => e.key != 'payload' && !(widget.section.table == 'profiles' && e.key == 'id')).map((e) => ListTile(
-                      title: Text(_fieldLabel(e.key)),
-                      subtitle: SelectableText(_displayAdminValue(e.key, e.value)))),
-                  ]))),
+              onTap: () => pushAdminDetailPage(context, title: title, children: [
+                ...row.entries.where((e) => e.key != 'payload' && !(widget.section.table == 'profiles' && e.key == 'id')).map((e) => Card(
+                  child: ListTile(
+                    title: Text(_fieldLabel(e.key)),
+                    subtitle: SelectableText(_displayAdminValue(e.key, e.value)),
+                  ),
+                )),
+              ]),
             ));
           }));
     })),
@@ -2540,10 +2562,10 @@ class _ProviderEventsPageState extends State<ProviderEventsPage> {
         return Card(margin: const EdgeInsets.symmetric(horizontal:12,vertical:5),
           child: ListTile(title: Text(name),
             subtitle: Text('الحالة: ${r['status']} • المكافأة: ${r['reward'] ?? r['currency_amount'] ?? '—'} • ${r['processing_status'] ?? ''}'),
-            onTap: () => showModalBottomSheet(context: context, builder: (_) => SafeArea(
-              child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16),
-                children: r.entries.map((e) => ListTile(title: Text(_fieldLabel(e.key)),
-                  subtitle: SelectableText(e.value?.toString() ?? '—'))).toList())))));
+            onTap: () => pushAdminDetailPage(context, title: name, children: r.entries.map((e) => Card(
+              child: ListTile(title: Text(_fieldLabel(e.key)),
+                subtitle: SelectableText(e.value?.toString() ?? '—')),
+            )).toList())));
       }));
   });
 }
