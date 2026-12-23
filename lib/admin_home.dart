@@ -1844,10 +1844,9 @@ class _AnalyticsCenterPageState extends State<AnalyticsCenterPage> {
     final u=obj(data['users']), f=obj(data['finance']), t=obj(data['tasks']), r=obj(data['referrals']), s=obj(data['store']);
     switch(section) {
       case 'المستخدمون': return [
-        {'l':'إجمالي الحسابات','v':val(u,'total')},{'l':'النشطون خلال الفترة','v':val(u,'active_period')},
-        {'l':'الحسابات الجديدة','v':val(u,'new')},{'l':'النشطون يومياً','v':val(u,'dau_at_end')},
-        {'l':'النشطون خلال 30 يوماً','v':val(u,'mau_at_end')},{'l':'غير النشطين لأكثر من 30 يوماً','v':val(u,'inactive_30d')},
-      ];
+        {'l':'إجمالي الحسابات','v':val(u,'total')},
+        {'l':'النشطون خلال الفترة','v':val(u,'active_period')},
+        {'l':'الحسابات الجديدة','v':val(u,'new')}];
       case 'العروض والشركات': return [
         {'l':'إجمالي المشاركات والأحداث','v':providerSum(data['providers'],'events')},
         {'l':'التحويلات المكتملة','v':providerSum(data['providers'],'completed')},
