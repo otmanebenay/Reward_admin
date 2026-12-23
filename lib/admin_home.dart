@@ -920,13 +920,19 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
       final accountStatus=control['account_status']?.toString()??'active';
       return ListView(padding:const EdgeInsets.only(bottom:24),children:[
-        pageHeader('ملف المستخدم',subtitle:'${username(profile)} • ${publicId(profile)}',
-          onBack:()=>setState(()=>screen='accounts'),
-          trailing:FilledButton.icon(
+        Padding(padding:const EdgeInsets.fromLTRB(14,12,14,10),child:Row(children:[
+          FilledButton.icon(
             onPressed:()=>setState(()=>screen='actions'),
             icon:const Icon(Icons.tune,size:16),label:const Text('إجراءات',style:TextStyle(fontSize:11)),
             style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:bg,padding:const EdgeInsets.symmetric(horizontal:11,vertical:9)),
-          )),
+          ),
+          const SizedBox(width:9),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('ملف المستخدم',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+            Text('${username(profile)} • ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:11)),
+          ])),
+          IconButton(onPressed:()=>setState(()=>screen='accounts'),icon:const Icon(Icons.arrow_forward,color:Colors.white)),
+        ])),
         Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Container(
           padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF34445B))),
           child:Row(children:[
