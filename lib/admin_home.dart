@@ -1312,18 +1312,44 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final rows=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
     final pending=rows.where((r)=>r['status']=='pending').toList();
     if(pending.isEmpty){toast('لا يوجد طلب تحقق معلق لهذا المستخدم.');return;}
-    final request=pending.first;String status='approved';final reason=TextEditingController();
+    final request=pending.first;
+    String? frontUrl,backUrl;
+    if(request['images_deleted_at']==null){
+      try{
+        final storage=Supabase.instance.client.storage.from('identity-documents');
+        final frontPath=request['front_image_path']?.toString()??'';
+        final backPath=request['back_image_path']?.toString()??'';
+        if(frontPath.isNotEmpty)frontUrl=await storage.createSignedUrl(frontPath,300);
+        if(backPath.isNotEmpty)backUrl=await storage.createSignedUrl(backPath,300);
+      }catch(e){toast('تعذر فتح صور وثائق الهوية: $e');}
+    }
+    String status='approved';
+    final reason=TextEditingController();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('مراجعة توثيق الهوية'),
-      content:Column(mainAxisSize:MainAxisSize.min,children:[
+      content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text('تاريخ الطلب: ${request['created_at']}'),
+        if(request['images_deleted_at']!=null)
+          const Padding(padding:EdgeInsets.all(12),child:Text('تم حذف صور الوثائق وفق سياسة الاحتفاظ؛ لا يمكن معاينتها الآن.')),
+        if(frontUrl!=null)Column(children:[
+          const Text('الوجه الأمامي',style:TextStyle(fontWeight:FontWeight.w700)),
+          const SizedBox(height:5),ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(frontUrl!,height:170,fit:BoxFit.contain)),
+        ]),
+        if(backUrl!=null)Column(children:[
+          const SizedBox(height:8),const Text('الوجه الخلفي',style:TextStyle(fontWeight:FontWeight.w700)),
+          const SizedBox(height:5),ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(backUrl!,height:170,fit:BoxFit.contain)),
+        ]),
         DropdownButtonFormField<String>(value:status,decoration:const InputDecoration(labelText:'القرار'),
-          items:const[DropdownMenuItem(value:'approved',child:Text('قبول التوثيق')),DropdownMenuItem(value:'rejected',child:Text('رفض التوثيق'))],
-          onChanged:(v)=>setDialog(()=>status=v??'approved')),
+          items:const[
+            DropdownMenuItem(value:'approved',child:Text('قبول التوثيق')),
+            DropdownMenuItem(value:'rejected',child:Text('رفض التوثيق')),
+          ],onChanged:(v)=>setDialog(()=>status=v??'approved')),
         TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب الرفض / ملاحظة')),
-      ]),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ القرار'))],
+      ]))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ القرار')),
+      ],
     )))??false;
     if(ok)await runUserAction('verification_review',payload:{
       'verification_id':request['id'],'status':status,'reason':reason.text.trim(),
