@@ -457,55 +457,225 @@ class OverviewPage extends StatelessWidget {
   }
 }
 
-class PlatformManagementPage extends StatelessWidget {
+class PlatformManagementPage extends StatefulWidget {
   const PlatformManagementPage({super.key, required this.sections, required this.onSelect});
   final List<AdminSection> sections;
   final ValueChanged<AdminSection> onSelect;
+
+  @override
+  State<PlatformManagementPage> createState() => _PlatformManagementPageState();
+}
+
+class _PlatformManagementPageState extends State<PlatformManagementPage> {
   static const _bg = Color(0xFF111827);
   static const _panel = Color(0xFF263449);
   static const _muted = Color(0xFFCBD5E1);
+  static const _blue = Color(0xFF60A5FA);
+  String? selectedCategory;
+
+  static const Map<String, List<String>> _groups = {
+    'إدارة المستخدمين': ['المستخدمون', 'مركز المخاطر'],
+    'إدارة المهام والنشاط': ['المهام والعروض', 'إنجازات المهام', 'الإحالات'],
+    'إدارة العروض والشركات': ['Offerwall', 'TPlayAd', 'التحكم ببطاقات العروض'],
+    'الإدارة المالية': ['المحافظ', 'المعاملات', 'طلبات الشحن', 'متجر النقاط', 'المالية والتقارير'],
+    'التواصل والإشعارات': ['الدعم', 'إشعارات التطبيق'],
+    'التحليلات والتقارير': ['مركز الإحصائيات'],
+    'سجل العمليات الإدارية': ['سجل التدقيق', 'المشرفون والصلاحيات', 'الإعدادات'],
+  };
+
+  static const Map<String, IconData> _icons = {
+    'إدارة المستخدمين': Icons.people_alt_outlined,
+    'إدارة المهام والنشاط': Icons.task_alt_outlined,
+    'إدارة العروض والشركات': Icons.campaign_outlined,
+    'الإدارة المالية': Icons.account_balance_wallet_outlined,
+    'التواصل والإشعارات': Icons.forum_outlined,
+    'التحليلات والتقارير': Icons.query_stats_outlined,
+    'سجل العمليات الإدارية': Icons.history_outlined,
+  };
+
+  static const Map<String, Color> _colors = {
+    'إدارة المستخدمين': Color(0xFF60A5FA),
+    'إدارة المهام والنشاط': Color(0xFF34D399),
+    'إدارة العروض والشركات': Color(0xFFC084FC),
+    'الإدارة المالية': Color(0xFFFBBF24),
+    'التواصل والإشعارات': Color(0xFF38BDF8),
+    'التحليلات والتقارير': Color(0xFFF472B6),
+    'سجل العمليات الإدارية': Color(0xFFCBD5E1),
+  };
+
+  static const Map<String, String> _descriptions = {
+    'إدارة المستخدمين': 'الحسابات، المحافظ المرتبطة بالمستخدم، ومراجعة إشارات المخاطر.',
+    'إدارة المهام والنشاط': 'إدارة المهام والإنجازات والإحالات ومراجعتها.',
+    'إدارة العروض والشركات': 'متابعة مزودي العروض والتحكم في ظهور بطاقاتهم.',
+    'الإدارة المالية': 'المحافظ والمعاملات وطلبات الشحن ومتجر النقاط والتقارير المالية.',
+    'التواصل والإشعارات': 'متابعة تذاكر الدعم وإرسال إشعارات التطبيق.',
+    'التحليلات والتقارير': 'مؤشرات المنصة والتحليل التفصيلي للفترات.',
+    'سجل العمليات الإدارية': 'سجل التدقيق وإدارة صلاحيات المشرف وإعدادات الإدارة.',
+  };
+
+  List<AdminSection> _itemsFor(String category) {
+    final names = _groups[category] ?? const <String>[];
+    return widget.sections.where((section) => names.contains(section.title)).toList();
+  }
+
+  Widget _tile({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+    String? count,
+  }) {
+    return Material(
+      color: _panel,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: const Color(0xFF34445B)),
+          ),
+          child: Row(children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withOpacity(.13),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 11),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(
+                  color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800,
+                )),
+                const SizedBox(height: 4),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _muted, fontSize: 10, height: 1.4)),
+              ],
+            )),
+            if (count != null) ...[
+              const SizedBox(width: 7),
+              Text(count, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w900)),
+            ],
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_left, color: _muted, size: 19),
+          ]),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final destinations = sections.where((s) => s.title != 'نظرة عامة').toList();
-    const accents = [Color(0xFF60A5FA), Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFFC084FC)];
+    final visibleGroups = _groups.keys.where((name) => _itemsFor(name).isNotEmpty).toList();
+    final selected = selectedCategory;
+    final selectedItems = selected == null ? <AdminSection>[] : _itemsFor(selected);
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width >= 900 ? 3 : 2;
+
     return Container(
       color: _bg,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
         children: [
-          const Text('جميع أدوات التحكم والإعدادات في مكان واحد', style: TextStyle(color: _muted, fontSize: 12)),
-          const SizedBox(height: 16),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: destinations.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 2.15,
-            ),
-            itemBuilder: (context, index) {
-              final section = destinations[index];
-              final color = accents[index % accents.length];
-              return Material(
-                color: _panel,
-                borderRadius: BorderRadius.circular(15),
-                child: InkWell(
+          if (selected == null) ...[
+            const Text('إعدادات وإدارة التطبيق',
+              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            const Text('اختر أحد الأقسام السبعة للوصول إلى أدواته الحالية.',
+              style: TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 15),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: visibleGroups.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: width < 380 ? 1.55 : 1.8,
+              ),
+              itemBuilder: (context, index) {
+                final name = visibleGroups[index];
+                final items = _itemsFor(name);
+                final color = _colors[name] ?? _blue;
+                return Material(
+                  color: _panel,
                   borderRadius: BorderRadius.circular(15),
-                  onTap: () => onSelect(section),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF34445B))),
-                    child: Row(children: [
-                      Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(11)), child: Icon(section.icon, color: color, size: 21)),
-                      const SizedBox(width: 9),
-                      Expanded(child: Text(section.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12))),
-                      const Icon(Icons.chevron_left, color: _muted, size: 18),
-                    ]),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(15),
+                    onTap: () => setState(() => selectedCategory = name),
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: const Color(0xFF34445B)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Container(
+                              width: 38, height: 38,
+                              decoration: BoxDecoration(
+                                color: color.withOpacity(.13),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Icon(_icons[name], color: color, size: 21),
+                            ),
+                            const Spacer(),
+                            Text('${items.length}',
+                              style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 13)),
+                          ]),
+                          const Spacer(),
+                          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(_descriptions[name] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: _muted, fontSize: 10, height: 1.35)),
+                        ],
+                      ),
+                    ),
                   ),
+                );
+              },
+            ),
+          ] else ...[
+            Row(children: [
+              IconButton(
+                onPressed: () => setState(() => selectedCategory = null),
+                icon: const Icon(Icons.arrow_forward, color: Colors.white),
+                tooltip: 'العودة إلى الأقسام السبعة',
+              ),
+              const SizedBox(width: 4),
+              Expanded(child: Text(selected,
+                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900))),
+            ]),
+            const SizedBox(height: 5),
+            Text(_descriptions[selected] ?? '',
+              style: const TextStyle(color: _muted, fontSize: 12)),
+            const SizedBox(height: 14),
+            ...selectedItems.map((section) {
+              final color = _colors[selected] ?? _blue;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: _tile(
+                  title: section.title,
+                  subtitle: 'فتح صفحة الإدارة',
+                  icon: section.icon,
+                  color: color,
+                  onTap: () => widget.onSelect(section),
                 ),
               );
-            },
-          ),
+            }),
+          ],
         ],
       ),
     );
