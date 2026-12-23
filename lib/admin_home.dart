@@ -96,7 +96,7 @@ class _AdminHomeState extends State<AdminHome> {
     switch (s.title) {
       case 'نظرة عامة': return const SizedBox.shrink();
       case 'الدعم': return SupportTicketsPage(key: key);
-      case 'المستخدمون': return UserManagementPage(key: key, role: widget.role);
+      case 'المستخدمون': return UserManagementPage(role: widget.role);
       case 'مركز المخاطر': return RiskCenterPage(key: key);
       case 'متجر النقاط': return RewardCatalogAdminPage(key: key);
       case 'إشعارات التطبيق': return NotificationsPage(key: key);
@@ -117,7 +117,19 @@ class _AdminHomeState extends State<AdminHome> {
     final items = sections;
     if (index >= items.length) index = 0;
     final s = items[index];
-    return Scaffold(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        inputDecorationTheme: const InputDecorationTheme(
+          filled: true, fillColor: Color(0xFF263449),
+          contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+          border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFF52627A))),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFF52627A))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFF60A5FA), width: 1.5)),
+          errorBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFFF87171))),
+          focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(5)), borderSide: BorderSide(color: Color(0xFFF87171), width: 1.5)),
+        ),
+      ),
+      child: Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF17243A),
         foregroundColor: Colors.white,
@@ -161,6 +173,7 @@ class _AdminHomeState extends State<AdminHome> {
           NavigationDestination(icon: Icon(Icons.people_outline), label: 'المستخدمون'),
           NavigationDestination(icon: Icon(Icons.task_alt_outlined), label: 'المهام'),
         ]),
+      ),
     );
   }
 }
@@ -529,14 +542,14 @@ class _PlatformManagementPageState extends State<PlatformManagementPage> {
   }) {
     return Material(
       color: _panel,
-      borderRadius: BorderRadius.circular(15),
+      borderRadius: BorderRadius.circular(6),
       child: InkWell(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(6),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(6),
             border: Border.all(color: const Color(0xFF34445B)),
           ),
           child: Row(children: [
@@ -593,61 +606,45 @@ class _PlatformManagementPageState extends State<PlatformManagementPage> {
             const Text('اختر أحد الأقسام السبعة للوصول إلى أدواته الحالية.',
               style: TextStyle(color: _muted, fontSize: 12)),
             const SizedBox(height: 15),
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: visibleGroups.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: width < 380 ? 1.55 : 1.8,
-              ),
-              itemBuilder: (context, index) {
-                final name = visibleGroups[index];
-                final items = _itemsFor(name);
-                final color = _colors[name] ?? _blue;
-                return Material(
+            ...visibleGroups.map((name) {
+              final items = _itemsFor(name);
+              final color = _colors[name] ?? _blue;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 11),
+                child: Material(
                   color: _panel,
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(6),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(6),
                     onTap: () => setState(() => selectedCategory = name),
                     child: Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(color: const Color(0xFF34445B)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            Container(
-                              width: 38, height: 38,
-                              decoration: BoxDecoration(
-                                color: color.withOpacity(.13),
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                              child: Icon(_icons[name], color: color, size: 21),
-                            ),
-                            const Spacer(),
-                            Text('${items.length}',
-                              style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 13)),
-                          ]),
-                          const Spacer(),
+                      constraints: const BoxConstraints(minHeight: 78),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFF34445B))),
+                      child: Row(children: [
+                        Container(width: 42, height: 42,
+                          decoration: BoxDecoration(color: color.withOpacity(.13), borderRadius: BorderRadius.circular(5)),
+                          child: Icon(_icons[name], color: color, size: 22)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                           Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 4),
                           Text(_descriptions[name] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: _muted, fontSize: 10, height: 1.35)),
-                        ],
-                      ),
+                        ])),
+                        const SizedBox(width: 10),
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(color: color.withOpacity(.12), borderRadius: BorderRadius.circular(5)),
+                          child: Text('${items.length}', style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 12))),
+                        const SizedBox(width: 7),
+                        const Icon(Icons.chevron_left, color: _muted, size: 20),
+                      ]),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            }),
           ] else ...[
             Row(children: [
               IconButton(
@@ -840,7 +837,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
           hintText:'@username أو R000001',hintStyle:const TextStyle(color:muted,fontSize:12),
           prefixIcon:const Icon(Icons.search,color:blue),filled:true,fillColor:panel,
           suffixIcon:IconButton(onPressed:(){search.clear();setState(()=>query='');},icon:const Icon(Icons.close,color:muted)),
-          border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:BorderSide.none),
+          border:const OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(5)),borderSide:BorderSide(color:Color(0xFF52627A))),
         ),
       )),
       Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Row(children:[
@@ -921,12 +918,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final accountStatus=control['account_status']?.toString()??'active';
       return ListView(padding:const EdgeInsets.only(bottom:24),children:[
         Padding(padding:const EdgeInsets.fromLTRB(14,12,14,10),child:Row(children:[
-          FilledButton.icon(
-            onPressed:()=>setState(()=>screen='actions'),
-            icon:const Icon(Icons.tune,size:16),label:const Text('إجراءات',style:TextStyle(fontSize:11)),
-            style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:bg,padding:const EdgeInsets.symmetric(horizontal:11,vertical:9)),
-          ),
-          const SizedBox(width:9),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             const Text('ملف المستخدم',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
             Text('${username(profile)} • ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:11)),
@@ -969,6 +960,17 @@ class _UserManagementPageState extends State<UserManagementPage> {
         const SizedBox(height:10),
         Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:_profileTabContent(
           profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,specialTasks,securityBlocks)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: () => setState(() => screen = 'actions'),
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('إجراءات المستخدم', style: TextStyle(fontWeight: FontWeight.w800)),
+            style: FilledButton.styleFrom(backgroundColor: blue, foregroundColor: bg,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+          )),
+        ),
       ]);
     }));
   }
@@ -1256,41 +1258,63 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Future<void> _serviceRestriction() async {
-    String service='tasks';final duration=TextEditingController(text:'24');final reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:const Text('تقييد خدمة للمستخدم'),
-      content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        DropdownButtonFormField<String>(value:service,decoration:const InputDecoration(labelText:'الخدمة'),
-          items:const[
-            DropdownMenuItem(value:'app',child:Text('جميع خدمات التطبيق')),
-            DropdownMenuItem(value:'tasks',child:Text('جميع المهام')),
-            DropdownMenuItem(value:'surveys',child:Text('الاستبيانات')),
-            DropdownMenuItem(value:'offers',child:Text('العروض')),
-            DropdownMenuItem(value:'offerwall',child:Text('Offerwall.GG')),
-            DropdownMenuItem(value:'cpx_research',child:Text('CPX Research')),
-            DropdownMenuItem(value:'cpalead',child:Text('CPAlead')),
-            DropdownMenuItem(value:'tplayad',child:Text('TPlayAd')),
-            DropdownMenuItem(value:'store',child:Text('المتجر بالكامل')),
-            DropdownMenuItem(value:'store:mobile_topup',child:Text('شحن الهاتف')),
-            DropdownMenuItem(value:'store:game_topup',child:Text('شحن الألعاب')),
-            DropdownMenuItem(value:'store:gift_card',child:Text('بطاقات الهدايا')),
-            DropdownMenuItem(value:'store:voucher',child:Text('القسائم')),
-            DropdownMenuItem(value:'store:subscription',child:Text('الاشتراكات')),
-            DropdownMenuItem(value:'store:other',child:Text('مكافآت رقمية أخرى')),
-            DropdownMenuItem(value:'wallet',child:Text('عمليات المحفظة والاستبدال')),
-          ],onChanged:(v)=>setDialog(()=>service=v??'tasks')),
-        TextField(controller:duration,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المدة بالساعات (فارغ أو 0 = دون نهاية)')),
-        TextField(controller:reason,maxLines:2,decoration:const InputDecoration(labelText:'سبب التقييد')),
-      ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تطبيق التقييد'))],
-    )))??false;
-    if(ok){
-      final hours=int.tryParse(duration.text.trim());
-      final ends=hours==null||hours<=0?null:DateTime.now().toUtc().add(Duration(hours:hours)).toIso8601String();
-      await runUserAction('service_restrict',payload:{'service_key':service,'reason':reason.text.trim(),'ends_at':ends});
-    }
-    duration.dispose();reason.dispose();
+    final selected = <String>{'tasks'};
+    final duration = TextEditingController(text: '24');
+    final reason = TextEditingController();
+    const options = <(String, String)>[
+      ('app','جميع خدمات التطبيق'), ('tasks','جميع المهام'), ('surveys','الاستبيانات'),
+      ('offers','العروض'), ('offerwall','Offerwall.GG'), ('cpx_research','CPX Research'),
+      ('cpalead','CPAlead'), ('tplayad','TPlayAd'), ('store','المتجر بالكامل'),
+      ('store:mobile_topup','شحن الهاتف'), ('store:game_topup','شحن الألعاب'),
+      ('store:gift_card','بطاقات الهدايا'), ('store:voucher','القسائم'),
+      ('store:subscription','الاشتراكات'), ('store:other','مكافآت رقمية أخرى'),
+      ('wallet','عمليات المحفظة والاستبدال'),
+    ];
+    final ok = await showDialog<bool>(context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('تقييد خدمة للمستخدم'),
+        content: SizedBox(width: 430, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('اختر خدمة واحدة أو عدة خدمات'),
+            const SizedBox(height: 8),
+            Container(constraints: const BoxConstraints(maxHeight: 260),
+              decoration: BoxDecoration(color: panel, border: Border.all(color: const Color(0xFF52627A)), borderRadius: BorderRadius.circular(5)),
+              child: ListView(shrinkWrap: true, children: options.map((option) => CheckboxListTile(
+                dense: true, value: selected.contains(option.$1), controlAffinity: ListTileControlAffinity.leading,
+                title: Text(option.$2, style: const TextStyle(fontSize: 12)),
+                onChanged: (value) => setDialog(() {
+                  if (option.$1 == 'app' && value == true) { selected..clear()..add('app'); }
+                  else {
+                    selected.remove('app');
+                    if (value == true) { selected.add(option.$1); } else { selected.remove(option.$1); }
+                  }
+                }),
+              )).toList()),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: duration, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'المدة بالساعات (فارغ أو 0 = دون نهاية)')),
+            const SizedBox(height: 8),
+            TextField(controller: reason, maxLines: 2, decoration: const InputDecoration(labelText: 'سبب التقييد')),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تطبيق التقييد')),
+        ],
+      )),
+    ) ?? false;
+    if (ok && selected.isNotEmpty) {
+      final hours = int.tryParse(duration.text.trim());
+      final ends = hours == null || hours <= 0 ? null : DateTime.now().toUtc().add(Duration(hours: hours)).toIso8601String();
+      for (final service in selected.toList()) {
+        await runUserAction('service_restrict', payload: {'service_key': service, 'reason': reason.text.trim(), 'ends_at': ends});
+      }
+      if (mounted) toast('تم إرسال قيود الخدمات المحددة.');
+    } else if (ok) { toast('اختر خدمة واحدة على الأقل.'); }
+    duration.dispose();
+    reason.dispose();
   }
 
   Future<void> _removeServiceRestriction() async {
