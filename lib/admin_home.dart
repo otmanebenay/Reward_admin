@@ -1095,7 +1095,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       ]),
       actionGroup('المكافآت والتواصل',Icons.card_giftcard_outlined,[
         actionButton('منح مكافأة نقاط خاصة',Icons.redeem_outlined,green,_grantPoints),
-        actionButton('إسناد مهمة خاصة',Icons.assignment_add_outlined,blue,_createSpecialTask),
+        actionButton('إسناد مهمة خاصة',Icons.assignment_outlined,blue,_createSpecialTask),
         actionButton('تعيين شارة موثّق / VIP / مؤثر / وكيل',Icons.workspace_premium_outlined,yellow,_setBadge),
         actionButton('إضافة أو تعديل ملاحظة إدارية',Icons.sticky_note_2_outlined,purple,_setNote),
       ]),
