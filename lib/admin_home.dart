@@ -1102,6 +1102,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       actionGroup('الأمان والحماية',Icons.shield_outlined,[
         actionButton('تسجيل حظر جهاز',Icons.phonelink_lock_outlined,yellow,()=>_blockIdentifier('device')),
         actionButton('تسجيل حظر عنوان IP',Icons.language_outlined,yellow,()=>_blockIdentifier('ip')),
+        actionButton('رفع حظر جهاز أو IP',Icons.lock_open_outlined,green,_unblockIdentifier),
         const Text('ملاحظة: تسجيل الحظر في قاعدة البيانات لا يفرض منع الجهاز أو IP على تسجيل الدخول قبل ربط نقطة التحقق بهوية الجهاز والشبكة في تطبيق المستخدم.',style:TextStyle(color:muted,fontSize:10,height:1.4)),
       ]),
       actionGroup('السجل والتصدير',Icons.history_outlined,[
@@ -1468,6 +1469,23 @@ class _UserManagementPageState extends State<UserManagementPage> {
       'identifier_type':type,'identifier':identifier.text.trim(),'reason':reason.text.trim(),
     });
     identifier.dispose();reason.dispose();
+  }
+
+  Future<void> _unblockIdentifier() async {
+    final data=await profileFuture;
+    final rows=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
+    final active=rows.where((r)=>r['revoked_at']==null).toList();
+    if(active.isEmpty){toast('لا توجد قيود جهاز أو IP نشطة.');return;}
+    final chosen=await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('اختيار الحظر المراد رفعه'),
+      content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:active.map((r)=>ListTile(
+        title:Text('${r['identifier_type']} • ${r['identifier_hint']}'),
+        subtitle:Text(r['reason']?.toString()??''),
+        onTap:()=>Navigator.pop(ctx,r),
+      )).toList())),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('إلغاء'))],
+    ));
+    if(chosen!=null)await runUserAction('identifier_unblock',payload:{'block_id':chosen['id']});
   }
 
   Future<void> _showAudit() async {
