@@ -1318,15 +1318,52 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Future<void> _removeServiceRestriction() async {
-    final ctl=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('رفع قيد خدمة'),
-      content:TextField(controller:ctl,decoration:const InputDecoration(labelText:'مفتاح الخدمة مثل tasks أو store أو cpx_research')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('رفع القيد'))],
-    ))??false;
-    if(ok)await runUserAction('service_unrestrict',payload:{'service_key':ctl.text.trim()});
-    ctl.dispose();
+    final selected = <String>{};
+    const options = <(String, String)>[
+      ('app','جميع خدمات التطبيق'), ('tasks','جميع المهام'), ('surveys','الاستبيانات'),
+      ('offers','العروض'), ('offerwall','Offerwall.GG'), ('cpx_research','CPX Research'),
+      ('cpalead','CPAlead'), ('tplayad','TPlayAd'), ('store','المتجر بالكامل'),
+      ('store:mobile_topup','شحن الهاتف'), ('store:game_topup','شحن الألعاب'),
+      ('store:gift_card','بطاقات الهدايا'), ('store:voucher','القسائم'),
+      ('store:subscription','الاشتراكات'), ('store:other','مكافآت رقمية أخرى'),
+      ('wallet','عمليات المحفظة والاستبدال'),
+    ];
+    final ok = await showDialog<bool>(context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('رفع القيود عن الخدمات'),
+        content: SizedBox(width: 430, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('حدد خدمة واحدة أو عدة خدمات لرفع القيود عنها'),
+            const SizedBox(height: 8),
+            Container(constraints: const BoxConstraints(maxHeight: 280),
+              decoration: BoxDecoration(color: panel, border: Border.all(color: const Color(0xFF52627A)), borderRadius: BorderRadius.circular(5)),
+              child: ListView(shrinkWrap: true, children: options.map((option) => CheckboxListTile(
+                dense: true, value: selected.contains(option.$1), controlAffinity: ListTileControlAffinity.leading,
+                title: Text(option.$2, style: const TextStyle(fontSize: 12)),
+                onChanged: (value) => setDialog(() {
+                  if (option.$1 == 'app' && value == true) { selected..clear()..add('app'); }
+                  else {
+                    selected.remove('app');
+                    if (value == true) { selected.add(option.$1); } else { selected.remove(option.$1); }
+                  }
+                }),
+              )).toList()),
+            ),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('رفع القيود المحددة')),
+        ],
+      )),
+    ) ?? false;
+    if (ok && selected.isNotEmpty) {
+      for (final service in selected.toList()) {
+        await runUserAction('service_unrestrict', payload: {'service_key': service});
+      }
+      if (mounted) toast('تم إرسال طلب رفع القيود المحددة.');
+    } else if (ok) { toast('حدد خدمة واحدة على الأقل.'); }
   }
 
   Future<void> _restrictAll() async {
