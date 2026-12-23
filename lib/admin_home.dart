@@ -5,56 +5,54 @@ Future<T?> showAdminPage<T>({
   required BuildContext context,
   required WidgetBuilder builder,
 }) {
-  return Navigator.of(context).push<T>(MaterialPageRoute<T>(
-    builder: (routeContext) {
-      final content = builder(routeContext);
-      if (content is AlertDialog) {
-        final title = content.title;
-        final body = content.content;
-        final actions = content.actions ?? const <Widget>[];
-        return Scaffold(
-          appBar: AppBar(
-            title: title is Text ? title : (title ?? const Text('إجراء إداري')),
-            leading: IconButton(
-              tooltip: 'رجوع',
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => Navigator.of(routeContext).pop(),
-            ),
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: body ?? const SizedBox.shrink(),
-            ),
-          ),
-          bottomNavigationBar: actions.isEmpty ? null : SafeArea(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-              decoration: const BoxDecoration(
-                color: Color(0xFF17243A),
-                border: Border(top: BorderSide(color: Color(0xFF3B506B))),
-              ),
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 10,
-                runSpacing: 8,
-                children: actions,
-              ),
-            ),
-          ),
-        );
-      }
+  Widget pageFor(Widget content, BuildContext routeContext) {
+    if (content is StatefulBuilder) {
+      return StatefulBuilder(
+        builder: (ctx, setInnerState) => pageFor(content.builder(ctx, setInnerState), ctx),
+      );
+    }
+    if (content is AlertDialog) {
+      final title = content.title;
+      final body = content.content;
+      final actions = content.actions ?? const <Widget>[];
       return Scaffold(
         appBar: AppBar(
-          title: const Text('إجراء إداري'),
+          title: title is Text ? title : (title ?? const Text('إجراء إداري')),
           leading: IconButton(
+            tooltip: 'رجوع',
             icon: const Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(routeContext).pop(),
           ),
         ),
-        body: SafeArea(child: content),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: body ?? const SizedBox.shrink(),
+          ),
+        ),
+        bottomNavigationBar: actions.isEmpty ? null : SafeArea(
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+            decoration: const BoxDecoration(
+              color: Color(0xFF17243A),
+              border: Border(top: BorderSide(color: Color(0xFF3B506B))),
+            ),
+            child: Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 8, children: actions),
+          ),
+        ),
       );
-    },
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('إجراء إداري'),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(routeContext).pop()),
+      ),
+      body: SafeArea(child: content),
+    );
+  }
+
+  return Navigator.of(context).push<T>(MaterialPageRoute<T>(
+    builder: (routeContext) => pageFor(builder(routeContext), routeContext),
   ));
 }
 
@@ -1402,7 +1400,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       ('store:subscription','الاشتراكات'), ('store:other','مكافآت رقمية أخرى'),
       ('wallet','عمليات المحفظة والاستبدال'),
     ];
-    final ok = await showDialog<bool>(context: context,
+    final ok = await showAdminPage<bool>(context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
         title: const Text('تقييد خدمة للمستخدم'),
         content: SizedBox(width: 430, child: SingleChildScrollView(child: Column(
@@ -1460,7 +1458,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       ('store:subscription','الاشتراكات'), ('store:other','مكافآت رقمية أخرى'),
       ('wallet','عمليات المحفظة والاستبدال'),
     ];
-    final ok = await showDialog<bool>(context: context,
+    final ok = await showAdminPage<bool>(context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
         title: const Text('رفع القيود عن الخدمات'),
         content: SizedBox(width: 430, child: SingleChildScrollView(child: Column(
@@ -1528,7 +1526,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     }
     String status='approved';
     final reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('مراجعة توثيق الهوية'),
       content:SizedBox(width:520,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text('تاريخ الطلب: ${request['created_at']}'),
@@ -1606,7 +1604,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<void> _setBadge() async {
     String badge='none';
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('تعيين شارة المستخدم'),
       content:DropdownButtonFormField<String>(value:badge,decoration:const InputDecoration(labelText:'النوع'),
         items:const[
@@ -1626,7 +1624,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final data=await profileFuture;
     final control=data['control'] is Map?Map<String,dynamic>.from(data['control']):<String,dynamic>{};
     final note=TextEditingController(text:control['admin_note']?.toString()??'');
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('ملاحظة إدارية'),
       content:TextField(controller:note,maxLines:5,maxLength:2000,decoration:const InputDecoration(labelText:'ملاحظة داخلية لا تظهر للمستخدم')),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
@@ -1638,7 +1636,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<void> _createSpecialTask() async {
     final title=TextEditingController(),description=TextEditingController(),reward=TextEditingController(text:'50');
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('إسناد مهمة خاصة'),
       content:SizedBox(width:430,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان المهمة')),
@@ -1656,7 +1654,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<void> _blockIdentifier(String type) async {
     final identifier=TextEditingController(),reason=TextEditingController();
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(type=='ip'?'تسجيل حظر عنوان IP':'تسجيل حظر جهاز'),
       content:SizedBox(width:430,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextField(controller:identifier,decoration:InputDecoration(labelText:type=='ip'?'عنوان IP':'معرّف الجهاز')),
@@ -2212,7 +2210,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
     final phone = TextEditingController(text: row['phone']?.toString() ?? '');
     final city = TextEditingController(text: row['city']?.toString() ?? '');
     final postal = TextEditingController(text: row['postal_code']?.toString() ?? '');
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('تعديل بيانات المستخدم'),
       content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min, children: [
@@ -2247,7 +2245,7 @@ class _DataAdminPageState extends State<DataAdminPage> {
   Future<void> adjustUserWallet(Map<String,dynamic> row) async {
     final points = TextEditingController();
     final reason = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('تعديل رصيد النقاط'),
       content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: points, keyboardType: const TextInputType.numberWithOptions(signed: true),
@@ -2380,7 +2378,7 @@ class _SupportTicketsPageState extends State<SupportTicketsPage> {
   Future<void> reply(Map<String,dynamic> row) async {
     final text = TextEditingController(text: row['admin_reply']?.toString() ?? '');
     String next = 'answered';
-    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) =>
       StatefulBuilder(builder: (ctx,setDialog) => AlertDialog(
         title: const Text('الرد على تذكرة الدعم'),
         content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2466,7 +2464,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
   Future<void> create() async {
     final title = TextEditingController(), body = TextEditingController(), uid = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('إرسال إشعار'),
       content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان الإشعار')),
@@ -2568,7 +2566,7 @@ class _StaffRolesPageState extends State<StaffRolesPage> {
   }
   Future<void> assign() async {
     final id = TextEditingController(); String role = 'support';
-    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) =>
       StatefulBuilder(builder: (ctx,setDialog) => AlertDialog(
         title: const Text('إضافة مشرف أو تعديل صلاحية'),
         content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2680,7 +2678,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     Uint8List? previewBytes;
     String? imageUrl = item?['image_url']?.toString();
 
-    final ok = await showDialog<bool>(context: context,
+    final ok = await showAdminPage<bool>(context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
         title: Text(item == null ? 'إضافة مكافأة رقمية' : 'تعديل المكافأة'),
         content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
@@ -2777,7 +2775,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
   Future<void> process(Map<String,dynamic> row, String action) async {
     final note = TextEditingController();
     final label = action == 'approve' ? 'الموافقة على الطلب' : action == 'fulfill' ? 'تأكيد تسليم المكافأة' : 'رفض الطلب وإرجاع النقاط';
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final ok = await showAdminPage<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(label),
       content: TextField(controller: note, maxLines: 4, maxLength: 2000, decoration: InputDecoration(
         labelText: action == 'fulfill' ? 'بيانات التسليم للمستخدم (إلزامية)' : 'ملاحظة للمستخدم (اختيارية)',
