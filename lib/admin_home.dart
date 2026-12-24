@@ -976,9 +976,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
         crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:1.9,
         children:[
           sectionCard('الحسابات والمستخدمون','بحث وفتح ملف المستخدم',Icons.people_alt_outlined,blue,()=>setState(()=>screen='accounts')),
-          sectionCard('المحافظ والأرصدة','الأرصدة والحركات المالية',Icons.account_balance_wallet_outlined,green,()=>setState(()=>screen='wallets')),
           sectionCard('مركز المخاطر','إشارات النشاط غير المعتاد',Icons.shield_outlined,yellow,()=>setState(()=>screen='risk')),
-          sectionCard('ملف المستخدم','يفتح من نتيجة البحث',Icons.person_search_outlined,purple,()=>toast('افتح ملف المستخدم من نتيجة البحث أولاً.')),
+          sectionCard('سيرة المستخدم','وثيقة تعريف شاملة من 17 قسماً',Icons.person_search_outlined,purple,()=>toast('افتح سيرة المستخدم من نتيجة البحث أولاً.')),
         ],
       ),
       const SizedBox(height:14),
@@ -988,10 +987,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
     ]));
   }
 
-  Widget userList(bool walletMode) {
+  Widget userList() {
     return Container(color:bg,child:Column(children:[
-      pageHeader(walletMode?'المحافظ والأرصدة':'الحسابات والمستخدمون',
-        subtitle:walletMode?'عرض الرصيد المتاح والمحجوز لكل مستخدم':'البحث باسم المستخدم أو رقم المستخدم',
+      pageHeader('الحسابات والمستخدمون',
+        subtitle:'البحث باسم المستخدم أو رقم المستخدم',
         onBack:()=>setState(()=>screen='hub')),
       Padding(padding:const EdgeInsets.fromLTRB(14,0,14,10),child:TextField(
         controller:search,
@@ -1041,7 +1040,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                 onTap:()=>openProfile(row),
                 leading:CircleAvatar(backgroundColor:blue.withOpacity(.14),child:Icon(Icons.person_outline,color:blue)),
                 title:Text(username(row),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
-                subtitle:Text(walletMode?'ID: ${publicId(row)} • متاح: ${points(row['available_points'])} • محجوز: ${points(row['reserved_points'])}':'ID: ${publicId(row)} • ${row['display_name']??'—'}',
+                subtitle:Text('ID: ${publicId(row)} • ${row['display_name']??'—'}',
                   style:const TextStyle(color:muted,fontSize:10)),
                 trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
                   Text(deleted?'محذوف':blocked?'محظور':'نشط',style:TextStyle(color:deleted?yellow:blocked?const Color(0xFFF87171):green,fontSize:10,fontWeight:FontWeight.w800)),
@@ -1063,77 +1062,126 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Widget profilePage() {
-    final user=selectedUser!;
     return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:profileFuture,builder:(context,snapshot){
       if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-      if(snapshot.hasError)return Center(child:Text('تعذر تحميل ملف المستخدم: ${snapshot.error}',style:const TextStyle(color:muted)));
+      if(snapshot.hasError)return Center(child:Text('تعذر تحميل سيرة المستخدم: \${snapshot.error}',style:const TextStyle(color:muted)));
       final data=snapshot.data??{};
       final profile=data['profile'] is Map?Map<String,dynamic>.from(data['profile']):<String,dynamic>{};
       final wallet=data['wallet'] is Map?Map<String,dynamic>.from(data['wallet']):<String,dynamic>{};
       final control=data['control'] is Map?Map<String,dynamic>.from(data['control']):<String,dynamic>{};
-      final tasks=data['tasks'] is List?List<Map<String,dynamic>>.from(data['tasks']):<Map<String,dynamic>>[];
-      final referrals=data['referrals'] is List?List<Map<String,dynamic>>.from(data['referrals']):<Map<String,dynamic>>[];
-      final transactions=data['transactions'] is List?List<Map<String,dynamic>>.from(data['transactions']):<Map<String,dynamic>>[];
-      final redemptions=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
-      final verifications=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
-      final restrictions=data['restrictions'] is List?List<Map<String,dynamic>>.from(data['restrictions']):<Map<String,dynamic>>[];
-      final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
-      final accountStatus=control['account_status']?.toString()??'active';
-      return ListView(padding:const EdgeInsets.only(bottom:24),children:[
-        Padding(padding:const EdgeInsets.fromLTRB(14,12,14,10),child:Row(children:[
+      List<Map<String,dynamic>> rows(String key)=>data[key] is List?List<Map<String,dynamic>>.from(data[key] as List):<Map<String,dynamic>>[];
+      final tasks=rows('tasks'), referrals=rows('referrals'), transactions=rows('transactions');
+      final redemptions=rows('redemptions'), verifications=rows('verifications');
+      final restrictions=rows('restrictions'), securityBlocks=rows('security_blocks');
+      final devices=rows('devices'), support=rows('support_tickets');
+      final achievements=rows('achievements'), adminActions=rows('admin_actions'), documents=rows('documents');
+      final status=control['account_status']?.toString()??'active';
+      String val(dynamic x)=>x==null||x.toString().trim().isEmpty?'—':x.toString();
+      List<String> mapped(List<Map<String,dynamic>> source,String Function(Map<String,dynamic>) fn,String empty)=>
+        source.isEmpty?<String>[empty]:source.take(40).map(fn).toList();
+      final timeline=<String>[
+        if(profile['created_at']!=null)'إنشاء الحساب • '+_formatAdminDate(profile['created_at']),
+        ...tasks.where((x)=>x['completed_at']!=null).map((x)=>'إنجاز مهمة: '+val(x['title_ar'])+' • '+_formatAdminDate(x['completed_at'])),
+        ...referrals.where((x)=>x['created_at']!=null).map((x)=>'إحالة: '+val(x['referred_username']??x['referred_public_id'])+' • '+_formatAdminDate(x['created_at'])),
+        ...transactions.where((x)=>x['created_at']!=null).map((x)=>'حركة مالية: '+val(x['transaction_type'])+' • '+_formatAdminDate(x['created_at'])),
+        ...restrictions.where((x)=>x['created_at']!=null).map((x)=>'قيد خدمة: '+val(x['service_key'])+' • '+_formatAdminDate(x['created_at'])),
+      ];
+      final sections=<Map<String,dynamic>>[
+        {'title':'بطاقة الهوية الرقمية','icon':Icons.badge_outlined,'lines':[
+          'الاسم: '+username(profile),'رقم المستخدم: '+publicId(profile),'المعرّف الداخلي: '+val(profile['id']),
+          'الشارة: '+val(control['badge']),'التوثيق: '+(verifications.isEmpty?'لا توجد بيانات توثيق':val(verifications.first['status']))]},
+        {'title':'المعلومات الشخصية','icon':Icons.person_outline,'lines':[
+          'الاسم الأول: '+val(profile['first_name']),'اسم العائلة: '+val(profile['last_name']),
+          'اسم العرض: '+val(profile['display_name']),'البريد الإلكتروني: '+val(profile['email']),
+          'الهاتف: '+val(profile['phone']),'الدولة: '+val(profile['country']),'المدينة: '+val(profile['city']),
+          'اللغة: '+val(profile['preferred_language'])]},
+        {'title':'بيانات التسجيل والانضمام','icon':Icons.how_to_reg_outlined,'lines':[
+          'تاريخ التسجيل: '+_formatAdminDate(profile['created_at']),'آخر تحديث: '+_formatAdminDate(profile['updated_at']),
+          'رمز الإحالة: '+val(profile['referral_code']),'آخر ظهور: '+val(profile['last_seen_at'])]},
+        {'title':'الحالة العامة للحساب','icon':Icons.verified_user_outlined,'lines':[
+          'حالة الحساب: '+val(status),'سبب التقييد: '+val(control['block_reason']),
+          'انتهاء التقييد: '+val(control['blocked_until']),'المحفظة: '+(control['wallet_frozen']==true?'مجمّدة':'غير مجمّدة'),
+          'سبب التجميد: '+val(control['wallet_freeze_reason']),'الشارة: '+val(control['badge'])]},
+        {'title':'سجل النشاط والاستخدام','icon':Icons.timeline_outlined,'lines':[
+          'المهام المسجلة: '+tasks.length.toString(),'الإحالات: '+referrals.length.toString(),
+          'المعاملات: '+transactions.length.toString(),
+          ...mapped(tasks,(x)=>val(x['title_ar'])+' • '+val(x['status'])+' • '+_formatAdminDate(x['completed_at']),'لا توجد أنشطة مهام مسجلة.')]},
+        {'title':'الأجهزة والبصمة الرقمية','icon':Icons.devices_outlined,'lines':mapped(devices,(x)=>val(x['device_name']??x['device_type'])+' • '+val(x['platform'])+' • '+val(x['last_seen_at']),'لا تتوفر سجلات أجهزة في مصدر بيانات الملف الحالي.')},
+        {'title':'سجل المهام والعروض','icon':Icons.task_alt_outlined,'lines':mapped(tasks,(x)=>val(x['company'])+' • '+val(x['title_ar'])+' • '+val(x['task_type'])+' • '+val(x['status'])+' • '+val(x['awarded_points'])+' نقطة','لا توجد مهام أو عروض مسجلة.')},
+        {'title':'السجل المالي والمحفظة','icon':Icons.account_balance_wallet_outlined,'lines':[
+          'الرصيد المتاح: '+points(wallet['available_points'])+' نقطة','الرصيد المحجوز: '+points(wallet['reserved_points'])+' نقطة',
+          ...mapped(transactions,(x)=>val(x['transaction_type'])+' • '+val(x['points'])+' نقطة • '+_formatAdminDate(x['created_at']),'لا توجد معاملات مالية.'),
+          ...mapped(redemptions,(x)=>'استبدال: '+val(x['title_ar'])+' • '+val(x['points_spent'])+' نقطة • '+val(x['status']),'لا توجد طلبات استبدال.')]},
+        {'title':'سجل الإحالات والعلاقات','icon':Icons.group_outlined,'lines':mapped(referrals,(x)=>val(x['referred_username']??x['referred_public_id'])+' • '+val(x['status'])+' • '+_formatAdminDate(x['created_at']),'لا توجد إحالات مسجلة.')},
+        {'title':'سجل الإنجازات والمكافآت','icon':Icons.emoji_events_outlined,'lines':[
+          'الشارة الحالية: '+val(control['badge']),
+          ...mapped(achievements,(x)=>val(x['title']??x['name'])+' • '+val(x['status'])+' • '+val(x['points'])+' نقطة','لا تتوفر سجلات إنجازات مستقلة في مصدر البيانات الحالي.')]},
+        {'title':'سجل الأمان والمخاطر','icon':Icons.shield_outlined,'lines':mapped(securityBlocks,(x)=>val(x['reason'])+' • '+val(x['status'])+' • '+_formatAdminDate(x['created_at']),'لا توجد سجلات حظر أمني ضمن بيانات الملف الحالية.')},
+        {'title':'سجل المخالفات والقيود','icon':Icons.gavel_outlined,'lines':mapped(restrictions,(x)=>val(x['service_key'])+' • '+val(x['reason'])+' • '+(x['revoked_at']==null?'ساري/غير محدد':'مرفوع'),'لا توجد قيود خدمات مسجلة.')},
+        {'title':'سجل التواصل والدعم','icon':Icons.support_agent_outlined,'lines':mapped(support,(x)=>val(x['subject'])+' • '+val(x['status'])+' • '+_formatAdminDate(x['created_at']),'لا تتوفر تذاكر دعم ضمن مصدر بيانات الملف الحالي.')},
+        {'title':'الملاحظات الإدارية','icon':Icons.sticky_note_2_outlined,'lines':['الملاحظة الحالية: '+val(control['admin_note']),'آخر تحديث: '+val(control['updated_at'])]},
+        {'title':'سجل القرارات والإجراءات الإدارية','icon':Icons.fact_check_outlined,'lines':mapped(adminActions,(x)=>val(x['action'])+' • '+val(x['details'])+' • '+_formatAdminDate(x['created_at']),'لا تتوفر قائمة إجراءات إدارية تاريخية في مصدر الملف الحالي.')},
+        {'title':'الوثائق والمرفقات','icon':Icons.folder_open_outlined,'lines':[
+          ...mapped(documents,(x)=>val(x['name']??x['file_name'])+' • '+val(x['status']),'لا توجد مرفقات مسجلة.'),
+          ...verifications.map((x)=>'طلب تحقق: '+val(x['status'])+' • '+val(x['review_reason']))]},
+        {'title':'التسلسل الزمني الكامل للمستخدم','icon':Icons.history_outlined,'lines':timeline.isEmpty?<String>['لا تتوفر أحداث زمنية مسجلة.']:timeline},
+      ];
+      return ListView(padding:const EdgeInsets.fromLTRB(14,12,14,24),children:[
+        Row(children:[
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            const Text('ملف المستخدم',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
-            Text('${username(profile)} • ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:11)),
+            const Text('سيرة المستخدم',style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
+            Text(username(profile)+' • '+publicId(profile),style:const TextStyle(color:muted,fontSize:11)),
           ])),
           IconButton(onPressed:()=>setState(()=>screen='accounts'),icon:const Icon(Icons.arrow_forward,color:Colors.white)),
-        ])),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Container(
-          padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF34445B))),
+        ]),
+        Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(13),border:Border.all(color:const Color(0xFF34445B))),
           child:Row(children:[
             const CircleAvatar(radius:23,backgroundColor:Color(0x223B82F6),child:Icon(Icons.person,color:blue,size:24)),
             const SizedBox(width:10),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(username(profile),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
-              Text('رقم المستخدم: ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:10)),
+              Text('رقم المستخدم: '+publicId(profile),style:const TextStyle(color:muted,fontSize:10)),
             ])),
-            Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(
-              color:accountStatus=='active'?green.withOpacity(.13):yellow.withOpacity(.13),borderRadius:BorderRadius.circular(20)),
-              child:Text(accountStatus=='active'?'نشط':accountStatus=='blocked'?'محظور':'محذوف',
-                style:TextStyle(color:accountStatus=='active'?green:yellow,fontSize:10,fontWeight:FontWeight.w800))),
+            Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+              Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(
+                color:status=='active'?green.withOpacity(.13):yellow.withOpacity(.13),borderRadius:BorderRadius.circular(20)),
+                child:Text(status=='active'?'نشط':status=='blocked'?'محظور':'محذوف',
+                  style:TextStyle(color:status=='active'?green:yellow,fontSize:10,fontWeight:FontWeight.w800))),
+              const SizedBox(height:5),
+              if((control['badge']??'').toString().isNotEmpty)Text(control['badge'].toString(),style:const TextStyle(color:blue,fontSize:10,fontWeight:FontWeight.w700)),
+            ]),
           ]),
-        )),
-        const SizedBox(height:10),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Row(children:[
-          for(final item in [('overview','نظرة عامة',Icons.dashboard_outlined),('account','الحساب',Icons.person_outline),('activity','النشاط',Icons.timeline_outlined),('wallet','المحفظة',Icons.account_balance_wallet_outlined)])
-            Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:5),child:OutlinedButton(
-              onPressed:()=>setState(()=>profileTab=item.$1),
-              style:OutlinedButton.styleFrom(
-                backgroundColor:profileTab==item.$1?blue.withOpacity(.18):panel,
-                foregroundColor:profileTab==item.$1?Colors.white:muted,
-                side:BorderSide(color:profileTab==item.$1?blue:const Color(0xFF34445B)),
-                padding:const EdgeInsets.symmetric(horizontal:3,vertical:10),
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),
-              ),
-              child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(item.$3,size:16),const SizedBox(height:3),
-                Text(item.$2,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w700)),
-              ]),
-            ))),
-        ])),
-        const SizedBox(height:10),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:_profileTabContent(
-          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,securityBlocks)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-          child: SizedBox(width: double.infinity, child: FilledButton.icon(
-            onPressed: () => setState(() => screen = 'actions'),
-            icon: const Icon(Icons.tune, size: 18),
-            label: const Text('إجراءات المستخدم', style: TextStyle(fontWeight: FontWeight.w800)),
-            style: FilledButton.styleFrom(backgroundColor: blue, foregroundColor: bg,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
-          )),
         ),
+        const SizedBox(height:12),
+        GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:1.02),
+          itemCount:sections.length,itemBuilder:(context,index){
+            final section=sections[index];
+            return Material(color:panel,borderRadius:BorderRadius.circular(10),child:InkWell(
+              borderRadius:BorderRadius.circular(10),
+              onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(routeContext)=>Scaffold(
+                appBar:AppBar(title:Text(section['title'] as String),backgroundColor:const Color(0xFF17243A),foregroundColor:Colors.white),
+                body:SafeArea(child:ListView(padding:const EdgeInsets.all(14),children:[
+                  Row(children:[Icon(section['icon'] as IconData,color:blue,size:22),const SizedBox(width:9),
+                    Expanded(child:Text(section['title'] as String,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
+                    Text((index+1).toString()+'/17',style:const TextStyle(color:muted,fontSize:11))]),
+                  const SizedBox(height:12),
+                  _detailCard(section['title'] as String,List<String>.from(section['lines'] as List)),
+                ])),
+              ))),
+              child:Padding(padding:const EdgeInsets.all(9),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                  Text((index+1).toString().padLeft(2,'0'),style:const TextStyle(color:blue,fontSize:12,fontWeight:FontWeight.w900)),
+                  Icon(section['icon'] as IconData,color:muted,size:17)]),
+                Text(section['title'] as String,maxLines:3,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800,height:1.25)),
+                const Align(alignment:Alignment.bottomLeft,child:Icon(Icons.chevron_left,color:muted,size:15)),
+              ])),
+            ));
+          }),
+        const SizedBox(height:10),
+        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>setState(()=>screen='actions'),
+          icon:const Icon(Icons.tune,size:18),label:const Text('إجراءات المستخدم'),
+          style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:bg))),
       ]);
     }));
   }
@@ -2075,8 +2123,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
   Widget build(BuildContext context) {
     if(!{'owner','admin'}.contains(widget.role))return const Center(child:Text('لا تملك صلاحية إدارة المستخدمين.'));
     switch(screen){
-      case 'accounts':return userList(false);
-      case 'wallets':return userList(true);
+      case 'accounts':return userList();
+      
       case 'risk':return riskPage();
       case 'profile':return selectedUser==null?hub():profilePage();
       case 'actions':return selectedUser==null?hub():actionsPage();
