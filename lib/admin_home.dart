@@ -1706,6 +1706,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       ('store:mobile_topup','شحن الهاتف'), ('store:game_topup','شحن الألعاب'),
       ('store:gift_card','بطاقات الهدايا'), ('store:voucher','القسائم'),
       ('store:subscription','الاشتراكات'), ('store:other','مكافآت رقمية أخرى'),
+      ('topups','طلبات الشحن'), ('withdrawals','السحب من المحفظة'), ('referrals','الإحالات'),
       ('wallet','عمليات المحفظة والاستبدال'),
     ];
     final ok = await showAdminPage<bool>(context: context,
@@ -1772,6 +1773,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       ('store:mobile_topup','شحن الهاتف'), ('store:game_topup','شحن الألعاب'),
       ('store:gift_card','بطاقات الهدايا'), ('store:voucher','القسائم'),
       ('store:subscription','الاشتراكات'), ('store:other','مكافآت رقمية أخرى'),
+      ('topups','طلبات الشحن'), ('withdrawals','السحب من المحفظة'), ('referrals','الإحالات'),
       ('wallet','عمليات المحفظة والاستبدال'),
     ];
     final ok = await showAdminPage<bool>(context: context,
@@ -1820,7 +1822,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('تقييد جميع الخدمات'),
       content:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Text('سيتم تعطيل العروض والمهام والاستبيانات والمتجر وعمليات المحفظة، مع بقاء تسجيل الدخول ومركز الدعم وتقديم الطعن متاحة.'),
+        const Text('سيتم تعطيل العروض والمهام والاستبيانات والمتجر والسحب وعمليات المحفظة، مع بقاء تسجيل الدخول ومركز الدعم وتقديم الطعن متاحة.'),
         const SizedBox(height:10),
         TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب التقييد')),
       ]),
