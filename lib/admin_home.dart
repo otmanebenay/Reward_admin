@@ -1157,7 +1157,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
       const SizedBox(height:9),
       _detailCard('الحالة والإدارة',[
         'الحساب: ${control['account_status']??'نشط'}',
+        if((control['block_reason']??'').toString().isNotEmpty) 'سبب الحظر: ${control['block_reason']}',
+        if(control['blocked_until']!=null) 'ينتهي الحظر: ${control['blocked_until']}',
         'المحفظة: ${control['wallet_frozen']==true?'مجمّدة':'نشطة'}',
+        if((control['wallet_freeze_reason']??'').toString().isNotEmpty) 'سبب تجميد الرصيد: ${control['wallet_freeze_reason']}',
         'الشارة: ${control['badge']??'بدون شارة'}',
         'تاريخ التسجيل: ${profile['created_at']??'—'}',
       ]),
@@ -1177,7 +1180,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     ]);
     if(tab=='activity')return Column(children:[
       _detailCard('إنجازات المهام',tasks.isEmpty?['لا توجد إنجازات.']:
-        tasks.take(30).map((t)=>'${t['title_ar']??'مهمة'} • ${t['status']} • ${t['completed_at']}').toList()),
+        tasks.take(30).map((t)=>'${t['title_ar']??'مهمة'} • النوع: ${t['task_type']??'—'} • الحالة: ${t['status']} • تاريخ الإنجاز: ${t['completed_at']} • المكافأة: ${t['awarded_points']??0} • المخصوم: ${t['reversed_points']??0} • السبب: ${t['review_reason']??'—'}').toList()),
       _detailCard('الإحالات',referrals.isEmpty?['لا توجد إحالات.']:
         referrals.take(30).map((r)=>'${r['referred_username']??r['referred_public_id']??'مستخدم'} • ${r['status']}').toList()),
     ]);
@@ -1376,7 +1379,9 @@ class _UserManagementPageState extends State<UserManagementPage> {
                   DropdownMenuItem(value:'other',child:Text('سبب آخر')),
                 ],onChanged:(v)=>setForm(()=>deductionReason=v??'other'),
               ),
-              if(deductionReason=='task') ...[
+              if(deductionReason=='task'&&taskRows.isEmpty)
+                const Padding(padding:EdgeInsets.only(top:8),child:Text('لا توجد مهام معتمدة لها مكافأة قابلة للخصم.',style:TextStyle(color:Color(0xFFFBBF24),fontSize:11))),
+              if(deductionReason=='task'&&taskRows.isNotEmpty) ...[
                 const SizedBox(height:8),
                 DropdownButtonFormField<String>(
                   value:selectedTaskId,isExpanded:true,
