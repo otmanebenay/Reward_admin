@@ -1077,7 +1077,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
       final redemptions=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
       final verifications=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
       final restrictions=data['restrictions'] is List?List<Map<String,dynamic>>.from(data['restrictions']):<Map<String,dynamic>>[];
-      final specialTasks=data['special_tasks'] is List?List<Map<String,dynamic>>.from(data['special_tasks']):<Map<String,dynamic>>[];
       final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
       final accountStatus=control['account_status']?.toString()??'active';
       return ListView(padding:const EdgeInsets.only(bottom:24),children:[
@@ -1123,7 +1122,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         ])),
         const SizedBox(height:10),
         Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:_profileTabContent(
-          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,specialTasks,securityBlocks)),
+          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,securityBlocks)),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
           child: SizedBox(width: double.infinity, child: FilledButton.icon(
@@ -1142,7 +1141,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
   Widget _profileTabContent(String tab,Map<String,dynamic> profile,Map<String,dynamic> wallet,
     Map<String,dynamic> control,List<Map<String,dynamic>> tasks,List<Map<String,dynamic>> referrals,
     List<Map<String,dynamic>> transactions,List<Map<String,dynamic>> redemptions,
-    List<Map<String,dynamic>> verifications,List<Map<String,dynamic>> restrictions,List<Map<String,dynamic>> specialTasks,List<Map<String,dynamic>> securityBlocks) {
+    List<Map<String,dynamic>> verifications,List<Map<String,dynamic>> restrictions,List<Map<String,dynamic>> securityBlocks) {
     if(tab=='overview')return Column(children:[
       Row(children:[
         Expanded(child:_profileMetric('المهام',tasks.length.toString(),blue)),
@@ -1181,8 +1180,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
         tasks.take(30).map((t)=>'${t['title_ar']??'مهمة'} • ${t['status']} • ${t['completed_at']}').toList()),
       _detailCard('الإحالات',referrals.isEmpty?['لا توجد إحالات.']:
         referrals.take(30).map((r)=>'${r['referred_username']??r['referred_public_id']??'مستخدم'} • ${r['status']}').toList()),
-      _detailCard('المهام الخاصة',specialTasks.isEmpty?['لا توجد مهام خاصة مسندة.']:
-        specialTasks.map((t)=>'${t['title']} • ${t['reward_points']} نقطة • ${t['status']}').toList()),
     ]);
     return Column(children:[
       Row(children:[
@@ -1261,13 +1258,13 @@ class _UserManagementPageState extends State<UserManagementPage> {
       ]),
       actionGroup('المحفظة والاستبدال',Icons.account_balance_wallet_outlined,[
         actionButton('إضافة أو خصم نقاط',Icons.add_card_outlined,green,_adjustWallet),
-        actionButton('تجميد رصيد المحفظة',Icons.ac_unit_outlined,yellow,()=>_walletFreeze(true)),
-        actionButton('إلغاء تجميد الرصيد',Icons.wb_sunny_outlined,green,()=>_walletFreeze(false)),
+        actionButton('تجميد كامل الرصيد',Icons.ac_unit_outlined,yellow,()=>_walletFreeze(true)),
+        actionButton('إلغاء تجميد كامل الرصيد',Icons.wb_sunny_outlined,green,()=>_walletFreeze(false)),
+        actionButton('تجميد مبلغ محدد',Icons.lock_clock_outlined,yellow,_freezePartial),
+        actionButton('إلغاء تجميد مبلغ محدد',Icons.lock_open_outlined,green,_unfreezePartial),
         actionButton('مراجعة طلبات الاستبدال (قبول / رفض)',Icons.redeem_outlined,blue,_manageRedemptions),
       ]),
       actionGroup('المكافآت والتواصل',Icons.card_giftcard_outlined,[
-        actionButton('منح مكافأة نقاط خاصة',Icons.redeem_outlined,green,_grantPoints),
-        actionButton('إسناد مهمة خاصة',Icons.assignment_outlined,blue,_createSpecialTask),
         actionButton('تعيين شارة موثّق / VIP / مؤثر / وكيل',Icons.workspace_premium_outlined,yellow,_setBadge),
         actionButton('إضافة أو تعديل ملاحظة إدارية',Icons.sticky_note_2_outlined,purple,_setNote),
       ]),
@@ -1296,7 +1293,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   Future<bool> runUserAction(String action,{Map<String,dynamic> payload=const {}}) async {
     try {
-      await Supabase.instance.client.rpc('admin_user_action',params:{
+      await Supabase.instance.client.rpc('admin_user_action_v2',params:{
         'p_user_id':selectedUser!['id'],'p_action':action,'p_payload':payload,
       });
       if (mounted) {
@@ -1344,26 +1341,126 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Future<void> _adjustWallet() async {
-    final amount=TextEditingController(),reason=TextEditingController();
-    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('إضافة أو خصم نقاط'),
-      content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:amount,keyboardType:const TextInputType.numberWithOptions(signed:true),decoration:const InputDecoration(labelText:'النقاط (+ إضافة / - خصم)')),
-        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'السبب (5 أحرف على الأقل)')),
-      ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تنفيذ'))],
+    final amount=TextEditingController();
+    final reason=TextEditingController();
+    String operation='add';
+    String deductionReason='other';
+    String? selectedTaskId;
+    List<Map<String,dynamic>> taskRows=[];
+    try {
+      final profile=await profileFuture;
+      taskRows=List<Map<String,dynamic>>.from(profile['tasks'] as List? ?? const [])
+        .where((t)=>t['status']=='approved' &&
+          ((int.tryParse(t['awarded_points']?.toString()??'0')??0)-
+           (int.tryParse(t['reversed_points']?.toString()??'0')??0))>0).toList();
+    } catch (_) {}
+
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,setForm)=>AlertDialog(
+        title:const Text('إضافة أو خصم النقاط'),
+        content:SizedBox(width:460,child:SingleChildScrollView(child:Column(
+          mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            DropdownButtonFormField<String>(
+              value:operation,decoration:const InputDecoration(labelText:'نوع العملية'),
+              items:const[
+                DropdownMenuItem(value:'add',child:Text('إضافة نقاط')),
+                DropdownMenuItem(value:'deduct',child:Text('خصم نقاط')),
+              ],onChanged:(v)=>setForm(()=>operation=v??'add'),
+            ),
+            if(operation=='deduct') ...[
+              const SizedBox(height:8),
+              DropdownButtonFormField<String>(
+                value:deductionReason,decoration:const InputDecoration(labelText:'سبب الخصم'),
+                items:const[
+                  DropdownMenuItem(value:'task',child:Text('مهمة لا تستوفي الشروط')),
+                  DropdownMenuItem(value:'other',child:Text('سبب آخر')),
+                ],onChanged:(v)=>setForm(()=>deductionReason=v??'other'),
+              ),
+              if(deductionReason=='task') ...[
+                const SizedBox(height:8),
+                DropdownButtonFormField<String>(
+                  value:selectedTaskId,isExpanded:true,
+                  decoration:const InputDecoration(labelText:'اختر المهمة من سجل المستخدم'),
+                  items:taskRows.map((t){
+                    final earned=(int.tryParse(t['awarded_points']?.toString()??'0')??0)-
+                      (int.tryParse(t['reversed_points']?.toString()??'0')??0);
+                    return DropdownMenuItem<String>(
+                      value:t['id'].toString(),
+                      child:Text((t['title_ar']??'مهمة').toString()+' • '+(t['task_type']??'—').toString()+' • '+earned.toString()+' نقطة',
+                        maxLines:2,overflow:TextOverflow.ellipsis),
+                    );
+                  }).toList(),
+                  onChanged:(v)=>setForm((){
+                    selectedTaskId=v;
+                    final matches=taskRows.where((t)=>t['id'].toString()==v);
+                    if(matches.isNotEmpty){
+                      final task=matches.first;
+                      final earned=(int.tryParse(task['awarded_points']?.toString()??'0')??0)-
+                        (int.tryParse(task['reversed_points']?.toString()??'0')??0);
+                      amount.text=earned.toString();
+                    }
+                  }),
+                ),
+                if(selectedTaskId!=null) ...[
+                  const SizedBox(height:8),
+                  Builder(builder:(ctx){
+                    final matches=taskRows.where((t)=>t['id'].toString()==selectedTaskId);
+                    if(matches.isEmpty)return const SizedBox.shrink();
+                    final task=matches.first;
+                    return Container(
+                      padding:const EdgeInsets.all(10),
+                      decoration:BoxDecoration(color:const Color(0xFF172337),border:Border.all(color:const Color(0xFF52627A)),borderRadius:BorderRadius.circular(5)),
+                      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text('المهمة: '+(task['title_ar']??'—').toString(),style:const TextStyle(fontWeight:FontWeight.w700)),
+                        Text('النوع: '+(task['task_type']??'—').toString()),
+                        Text('تاريخ الإنجاز: '+(task['completed_at']??'—').toString()),
+                        Text('الحالة: '+(task['status']??'—').toString()),
+                        Text('المكافأة الأصلية: '+(task['awarded_points']??0).toString()+' نقطة'),
+                        Text('المخصوم سابقاً: '+(task['reversed_points']??0).toString()+' نقطة'),
+                      ]),
+                    );
+                  }),
+                ],
+              ],
+            ],
+            const SizedBox(height:8),
+            TextField(controller:amount,keyboardType:TextInputType.number,
+              decoration:InputDecoration(labelText:operation=='add'?'عدد النقاط المراد إضافتها':'عدد النقاط المراد خصمها')),
+            const SizedBox(height:8),
+            TextField(controller:reason,maxLines:3,
+              decoration:InputDecoration(labelText:deductionReason=='task'?'سبب عدم استيفاء المهمة':'سبب العملية (5 أحرف على الأقل)')),
+          ],
+        ))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تأكيد العملية')),
+        ],
+      ),
     ))??false;
+
     if(ok){
-      final points=int.tryParse(amount.text.trim());
-      if(points==null || points==0 || reason.text.trim().length<5) {
-        toast('أدخل عدداً غير صفري من النقاط وسبباً لا يقل عن 5 أحرف.');
-      } else try{
-        await Supabase.instance.client.rpc('admin_adjust_user_wallet',params:{
-          'p_user_id':selectedUser!['id'],'p_points':points,'p_reason':reason.text.trim(),
-        });
-        toast('تم تعديل الرصيد وتسجيل المعاملة.');refreshAll();
-      }catch(e){toast('تعذر تعديل الرصيد: $e');}
+      final value=int.tryParse(amount.text.trim());
+      if(value==null||value<=0||reason.text.trim().length<5){
+        toast('أدخل مبلغاً موجباً وسبباً لا يقل عن 5 أحرف.');
+      } else if(operation=='deduct'&&deductionReason=='task'&&selectedTaskId==null){
+        toast('اختر المهمة المطلوب مراجعة مكافأتها.');
+      } else {
+        try{
+          if(operation=='deduct'&&deductionReason=='task'){
+            await Supabase.instance.client.rpc('admin_revoke_task_reward',params:{
+              'p_completion_id':selectedTaskId,'p_points':value,'p_reason':reason.text.trim(),
+            });
+          } else {
+            await Supabase.instance.client.rpc('admin_adjust_user_wallet_v2',params:{
+              'p_user_id':selectedUser!['id'],
+              'p_points':operation=='add'?value:-value,
+              'p_reason':reason.text.trim(),
+            });
+          }
+          toast('تم تنفيذ العملية وتسجيلها وإرسال إشعار للمستخدم داخل التطبيق.');
+          refreshAll();
+        }catch(e){toast('تعذر تنفيذ العملية: $e');}
+      }
     }
     amount.dispose();reason.dispose();
   }
@@ -1391,35 +1488,164 @@ class _UserManagementPageState extends State<UserManagementPage> {
   }
 
   Future<void> _walletFreeze(bool freeze) async {
-    final ok=await confirm(freeze?'تجميد المحفظة':'إلغاء تجميد المحفظة',
-      freeze?'سيُمنع المستخدم من تنفيذ عمليات الاستبدال أثناء التجميد.':'سيُسمح للمستخدم باستخدام محفظته مجدداً.',
-      yes:freeze?'تجميد':'إلغاء التجميد');
-    if(ok)await runUserAction(freeze?'wallet_freeze':'wallet_unfreeze');
+    final reason=TextEditingController();
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(freeze?'تجميد كامل الرصيد':'إلغاء تجميد كامل الرصيد'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(freeze?'سيتم منع استخدام المحفظة بالكامل حتى رفع التجميد.':'سيتم السماح باستخدام المحفظة مجدداً.'),
+        const SizedBox(height:10),
+        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب الإجراء (إلزامي)')),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(freeze?'تجميد':'رفع التجميد')),
+      ],
+    ))??false;
+    if(ok){
+      if(reason.text.trim().length<5) toast('سبب الإجراء يجب ألا يقل عن 5 أحرف.');
+      else await runUserAction(freeze?'wallet_freeze':'wallet_unfreeze',payload:{'reason':reason.text.trim()});
+    }
+    reason.dispose();
+  }
+
+  Future<void> _freezePartial() async {
+    final amount=TextEditingController();
+    final reason=TextEditingController();
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('تجميد مبلغ محدد'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد النقاط المراد تجميدها')),
+        const SizedBox(height:8),
+        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب التجميد')),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تجميد المبلغ')),
+      ],
+    ))??false;
+    if(ok){
+      final value=int.tryParse(amount.text.trim());
+      if(value==null||value<=0||reason.text.trim().length<5) toast('أدخل مبلغاً موجباً وسبباً لا يقل عن 5 أحرف.');
+      else try{
+        await Supabase.instance.client.rpc('admin_freeze_wallet_amount',params:{
+          'p_user_id':selectedUser!['id'],'p_points':value,'p_reason':reason.text.trim(),
+        });
+        toast('تم تجميد المبلغ وإشعار المستخدم داخل التطبيق.');refreshAll();
+      }catch(e){toast('تعذر تجميد المبلغ: $e');}
+    }
+    amount.dispose();reason.dispose();
+  }
+
+  Future<void> _unfreezePartial() async {
+    final reason=TextEditingController();
+    List<Map<String,dynamic>> freezes=[];
+    try{
+      final raw=await Supabase.instance.client.rpc('admin_list_user_wallet_freezes',params:{'p_user_id':selectedUser!['id']});
+      freezes=List<Map<String,dynamic>>.from(raw as List);
+    }catch(e){toast('تعذر تحميل مبالغ التجميد: $e');return;}
+    if(freezes.isEmpty){toast('لا توجد مبالغ مجمدة جزئياً لهذا المستخدم.');return;}
+    String? selectedId=freezes.first['id'].toString();
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,setForm)=>AlertDialog(
+        title:const Text('إلغاء تجميد مبلغ'),
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          DropdownButtonFormField<String>(
+            value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'المبلغ المجمد'),
+            items:freezes.map((f)=>DropdownMenuItem<String>(
+              value:f['id'].toString(),
+              child:Text(f['frozen_points'].toString()+' نقطة • '+f['reason'].toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+            )).toList(),onChanged:(v)=>setForm(()=>selectedId=v),
+          ),
+          const SizedBox(height:8),
+          TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب إلغاء التجميد')),
+        ]),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('إعادة المبلغ')),
+        ],
+      ),
+    ))??false;
+    if(ok){
+      if(selectedId==null||reason.text.trim().length<5) toast('حدد المبلغ واكتب سبباً لا يقل عن 5 أحرف.');
+      else try{
+        await Supabase.instance.client.rpc('admin_unfreeze_wallet_amount',params:{
+          'p_freeze_id':selectedId,'p_reason':reason.text.trim(),
+        });
+        toast('تمت إعادة المبلغ إلى الرصيد المتاح وإشعار المستخدم.');refreshAll();
+      }catch(e){toast('تعذر إلغاء التجميد: $e');}
+    }
+    reason.dispose();
   }
 
   Future<void> _accountAction(String action) async {
-    String duration='876000h';
-    if(action=='block_account'){
-      final ctl=TextEditingController(text:'876000');
-      final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:const Text('مدة حظر الحساب'),
-        content:TextField(controller:ctl,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد الساعات (876000 للحظر الطويل)')),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('متابعة'))],
-      ))??false;
-      if(!ok){ctl.dispose();return;}
-      duration='${int.tryParse(ctl.text.trim())??876000}h';ctl.dispose();
+    final isBlock=action=='block_account';
+    String mode='temporary';
+    String unit='h';
+    final duration=TextEditingController(text:'24');
+    final reason=TextEditingController();
+    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,setForm)=>AlertDialog(
+        title:Text(isBlock?'حظر الحساب':'رفع حظر الحساب'),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(isBlock) ...[
+            DropdownButtonFormField<String>(
+              value:mode,decoration:const InputDecoration(labelText:'نوع الحظر'),
+              items:const[
+                DropdownMenuItem(value:'temporary',child:Text('حظر محدد المدة')),
+                DropdownMenuItem(value:'permanent',child:Text('حظر دائم حتى رفعه')),
+              ],onChanged:(v)=>setForm(()=>mode=v??'temporary'),
+            ),
+            if(mode=='temporary') ...[
+              const SizedBox(height:8),
+              Row(children:[
+                Expanded(child:TextField(controller:duration,keyboardType:TextInputType.number,
+                  decoration:const InputDecoration(labelText:'المدة'))),
+                const SizedBox(width:8),
+                Expanded(child:DropdownButtonFormField<String>(
+                  value:unit,decoration:const InputDecoration(labelText:'الوحدة'),
+                  items:const[
+                    DropdownMenuItem(value:'h',child:Text('ساعات')),
+                    DropdownMenuItem(value:'d',child:Text('أيام')),
+                  ],onChanged:(v)=>setForm(()=>unit=v??'h'),
+                )),
+              ]),
+            ],
+          ],
+          const SizedBox(height:8),
+          TextField(controller:reason,maxLines:3,decoration:InputDecoration(
+            labelText:isBlock?'سبب الحظر':'سبب رفع الحظر')),
+        ])),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(isBlock?'متابعة الحظر':'رفع الحظر')),
+        ],
+      ),
+    ))??false;
+    if(!ok){duration.dispose();reason.dispose();return;}
+    final reasonText=reason.text.trim();
+    final value=int.tryParse(duration.text.trim());
+    if(reasonText.length<5||(isBlock&&mode=='temporary'&&(value==null||value<=0||value>36500))){
+      toast(isBlock?'أدخل سبباً صحيحاً ومدة بين 1 و36500.':'سبب رفع الحظر يجب ألا يقل عن 5 أحرف.');
+      duration.dispose();reason.dispose();return;
     }
-    final ok=await confirm(action=='block_account'?'تأكيد حظر الحساب':'رفع حظر الحساب',
-      action=='block_account'?'سيُمنع المستخدم من تسجيل الدخول خلال المدة المحددة.':'سيُسمح للمستخدم بتسجيل الدخول مجدداً.');
-    if(!ok)return;
+    if(!await confirm(isBlock?'تأكيد حظر الحساب':'تأكيد رفع الحظر',
+      isBlock?(mode=='permanent'?'سيبقى الحساب محظوراً حتى رفع الحظر يدوياً.':'سيُرفع الحظر تلقائياً بعد المدة المحددة.'):'سيتم السماح للمستخدم بتسجيل الدخول مجدداً.')){
+      duration.dispose();reason.dispose();return;
+    }
     try{
-      await Supabase.instance.client.functions.invoke('admin-user-account',body:{
-        'user_id':selectedUser!['id'],'action':action,if(action=='block_account')'duration':duration,
-      });
-      toast(action=='block_account'?'تم حظر الحساب.':'تم رفع حظر الحساب.');
+      final body=<String,dynamic>{'user_id':selectedUser!['id'],'action':action,'reason':reasonText};
+      if(isBlock){
+        final hours=mode=='permanent'?876000:(unit=='d'?value!*24:value!);
+        body['duration']=mode=='permanent'?'876000h':value.toString()+unit;
+        if(mode=='temporary') body['blocked_until']=DateTime.now().toUtc().add(Duration(hours:hours)).toIso8601String();
+      }
+      final response=await Supabase.instance.client.functions.invoke('admin-user-account',body:body);
+      final data=response.data;
+      if(response.status>=400 || (data is Map && data['success']!=true)) throw Exception(data.toString());
+      toast(isBlock?'تم حظر الحساب وإشعار المستخدم داخل التطبيق.':'تم رفع الحظر وإشعار المستخدم داخل التطبيق.');
       refreshAll();
     }catch(e){toast('تعذر تغيير حالة الحساب: $e');}
+    duration.dispose();reason.dispose();
   }
 
   Future<void> _deleteAccount() async {
