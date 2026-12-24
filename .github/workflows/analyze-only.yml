@@ -28,3 +28,5 @@ jobs:
         run: flutter pub get
       - name: Analyze Dart source
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+# Revalidate the approved wallet add, deduct, referral, and freeze changes.
