@@ -1061,6 +1061,32 @@ class _UserManagementPageState extends State<UserManagementPage> {
     });
   }
 
+  Widget _resumeSectionPage(List<Map<String,dynamic>> sections,int index) {
+    final section=sections[index];
+    return Scaffold(
+      appBar:AppBar(title:Text(section['title'] as String),backgroundColor:const Color(0xFF17243A),foregroundColor:Colors.white),
+      body:Builder(builder:(context)=>SafeArea(child:ListView(padding:const EdgeInsets.all(14),children:[
+        Row(children:[
+          Icon(section['icon'] as IconData,color:blue,size:22),const SizedBox(width:9),
+          Expanded(child:Text(section['title'] as String,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
+          Text((index+1).toString()+'/17',style:const TextStyle(color:muted,fontSize:11)),
+        ]),
+        const SizedBox(height:12),
+        _detailCard(section['title'] as String,List<String>.from(section['lines'] as List)),
+        const SizedBox(height:16),
+        Row(children:[
+          Expanded(child:OutlinedButton.icon(
+            onPressed:index==0?null:()=>Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder:(_)=>_resumeSectionPage(sections,index-1))),
+            icon:const Icon(Icons.arrow_forward),label:const Text('السابق'))),
+          const SizedBox(width:10),
+          Expanded(child:OutlinedButton.icon(
+            onPressed:index==sections.length-1?null:()=>Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder:(_)=>_resumeSectionPage(sections,index+1))),
+            icon:const Icon(Icons.arrow_back),label:const Text('التالي'))),
+        ]),
+      ]))),
+    );
+  }
+
   Widget profilePage() {
     return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:profileFuture,builder:(context,snapshot){
       if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
@@ -1159,16 +1185,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
             final section=sections[index];
             return Material(color:panel,borderRadius:BorderRadius.circular(10),child:InkWell(
               borderRadius:BorderRadius.circular(10),
-              onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(routeContext)=>Scaffold(
-                appBar:AppBar(title:Text(section['title'] as String),backgroundColor:const Color(0xFF17243A),foregroundColor:Colors.white),
-                body:SafeArea(child:ListView(padding:const EdgeInsets.all(14),children:[
-                  Row(children:[Icon(section['icon'] as IconData,color:blue,size:22),const SizedBox(width:9),
-                    Expanded(child:Text(section['title'] as String,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
-                    Text((index+1).toString()+'/17',style:const TextStyle(color:muted,fontSize:11))]),
-                  const SizedBox(height:12),
-                  _detailCard(section['title'] as String,List<String>.from(section['lines'] as List)),
-                ])),
-              ))),
+              onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>_resumeSectionPage(sections,index))),
               child:Padding(padding:const EdgeInsets.all(9),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
                 Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
                   Text((index+1).toString().padLeft(2,'0'),style:const TextStyle(color:blue,fontSize:12,fontWeight:FontWeight.w900)),
