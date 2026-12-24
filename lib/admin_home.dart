@@ -1606,6 +1606,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     reason.dispose();
   }
 
+  // Account blocking is app-level only; it must never disable Supabase sign-in.
   Future<void> _accountAction(String action) async {
     final isBlock=action=='block_account';
     String mode='temporary';
