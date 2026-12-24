@@ -1180,7 +1180,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     ]);
     if(tab=='activity')return Column(children:[
       _detailCard('إنجازات المهام',tasks.isEmpty?['لا توجد إنجازات.']:
-        tasks.take(30).map((t)=>'${t['title_ar']??'مهمة'} • النوع: ${t['task_type']??'—'} • الحالة: ${t['status']} • تاريخ الإنجاز: ${t['completed_at']} • المكافأة: ${t['awarded_points']??0} • المخصوم: ${t['reversed_points']??0} • السبب: ${t['review_reason']??'—'}').toList()),
+        tasks.take(40).map((t)=>'${t['company']??'Reward'} • ${t['title_ar']??'مهمة'} • النوع: ${t['task_type']??'—'} • الحالة: ${t['status']} • التاريخ: ${t['completed_at']} • المكافأة: ${t['awarded_points']??0} • المخصوم: ${t['reversed_points']??0} • السبب: ${t['review_reason']??'—'}').toList()),
       _detailCard('الإحالات',referrals.isEmpty?['لا توجد إحالات.']:
         referrals.take(30).map((r)=>'${r['referred_username']??r['referred_public_id']??'مستخدم'} • ${r['status']}').toList()),
     ]);
@@ -1353,7 +1353,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     try {
       final profile=await profileFuture;
       taskRows=List<Map<String,dynamic>>.from(profile['tasks'] as List? ?? const [])
-        .where((t)=>(t['status']=='approved'||t['status']=='rejected') &&
+        .where((t)=>(['approved','rejected','credited','reversed'].contains(t['status']) ) &&
           ((int.tryParse(t['awarded_points']?.toString()??'0')??0)-
            (int.tryParse(t['reversed_points']?.toString()??'0')??0))>0).toList();
     } catch (_) {}
@@ -1391,7 +1391,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                       (int.tryParse(t['reversed_points']?.toString()??'0')??0);
                     return DropdownMenuItem<String>(
                       value:t['id'].toString(),
-                      child:Text((t['title_ar']??'مهمة').toString()+' • '+(t['task_type']??'—').toString()+' • '+earned.toString()+' نقطة',
+                      child:Text((t['company']??'Reward').toString()+' • '+(t['title_ar']??'مهمة').toString()+' • '+(t['task_type']??'—').toString()+' • '+earned.toString()+' نقطة',
                         maxLines:2,overflow:TextOverflow.ellipsis),
                     );
                   }).toList(),
@@ -1416,7 +1416,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
                       padding:const EdgeInsets.all(10),
                       decoration:BoxDecoration(color:const Color(0xFF172337),border:Border.all(color:const Color(0xFF52627A)),borderRadius:BorderRadius.circular(5)),
                       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                        Text('المهمة: '+(task['title_ar']??'—').toString(),style:const TextStyle(fontWeight:FontWeight.w700)),
+                        Text('الشركة: '+(task['company']??'Reward').toString(),style:const TextStyle(fontWeight:FontWeight.w700)),
+                        Text('المهمة / العرض: '+(task['title_ar']??'—').toString()),
                         Text('النوع: '+(task['task_type']??'—').toString()),
                         Text('تاريخ الإنجاز: '+(task['completed_at']??'—').toString()),
                         Text('الحالة: '+(task['status']??'—').toString()),
@@ -1452,9 +1453,19 @@ class _UserManagementPageState extends State<UserManagementPage> {
       } else {
         try{
           if(operation=='deduct'&&deductionReason=='task'){
-            await Supabase.instance.client.rpc('admin_revoke_task_reward',params:{
-              'p_completion_id':selectedTaskId,'p_points':value,'p_reason':reason.text.trim(),
-            });
+            final selected=taskRows.where((t)=>t['id'].toString()==selectedTaskId);
+            if(selected.isEmpty) throw Exception('المهمة المحددة غير موجودة في السجل.');
+            final task=selected.first;
+            if(task['record_type']=='provider'){
+              await Supabase.instance.client.rpc('admin_revoke_provider_reward',params:{
+                'p_provider_key':task['provider_key'],'p_event_id':selectedTaskId,
+                'p_points':value,'p_reason':reason.text.trim(),
+              });
+            } else {
+              await Supabase.instance.client.rpc('admin_revoke_task_reward',params:{
+                'p_completion_id':selectedTaskId,'p_points':value,'p_reason':reason.text.trim(),
+              });
+            }
           } else {
             await Supabase.instance.client.rpc('admin_adjust_user_wallet_v2',params:{
               'p_user_id':selectedUser!['id'],
