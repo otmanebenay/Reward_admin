@@ -1695,6 +1695,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     }catch(e){toast('تعذر حذف الحساب: $e');}
   }
 
+  // Includes independent switches for offers, store, top-ups, withdrawals, and referrals.
   Future<void> _serviceRestriction() async {
     final selected = <String>{'tasks'};
     final duration = TextEditingController(text: '24');
