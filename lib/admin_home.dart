@@ -1250,7 +1250,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
       actionGroup('الحساب والتوثيق',Icons.verified_user_outlined,[
         actionButton('تعديل بيانات الحساب',Icons.edit_outlined,blue,_editUser),
         actionButton('مراجعة طلب التحقق (قبول / رفض)',Icons.fact_check_outlined,green,_reviewVerification),
-        actionButton('حظر الحساب',Icons.block,yellow,()=>_accountAction('block_account')),
+        actionButton('حظر استخدام الحساب (مع السماح بالدخول)',Icons.block,yellow,()=>_accountAction('block_account')),
         actionButton('رفع حظر الحساب',Icons.lock_open_outlined,green,()=>_accountAction('unblock_account')),
         actionButton('حذف الحساب مع حفظ السجلات',Icons.delete_forever_outlined,const Color(0xFFF87171),_deleteAccount),
       ]),
@@ -1616,6 +1616,9 @@ class _UserManagementPageState extends State<UserManagementPage> {
       builder:(ctx,setForm)=>AlertDialog(
         title:Text(isBlock?'حظر الحساب':'رفع حظر الحساب'),
         content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(isBlock) const Padding(padding:EdgeInsets.only(bottom:10),child:Text(
+            'هذا الحظر لا يمنع تسجيل الدخول. سيظهر للمستخدم تنبيه أمني مع إمكانية تقديم طعن عبر مركز الدعم، بينما تتوقف خدمات التطبيق.',
+            style:TextStyle(fontSize:12,color:Colors.orange),)),
           if(isBlock) ...[
             DropdownButtonFormField<String>(
               value:mode,decoration:const InputDecoration(labelText:'نوع الحظر'),
@@ -1814,7 +1817,11 @@ class _UserManagementPageState extends State<UserManagementPage> {
     final reason=TextEditingController();
     final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('تقييد جميع الخدمات'),
-      content:TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب التقييد')),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Text('سيتم تعطيل العروض والمهام والاستبيانات والمتجر وعمليات المحفظة، مع بقاء تسجيل الدخول ومركز الدعم وتقديم الطعن متاحة.'),
+        const SizedBox(height:10),
+        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب التقييد')),
+      ]),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تقييد'))],
     ))??false;
