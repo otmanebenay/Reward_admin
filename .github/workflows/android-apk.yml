@@ -2,10 +2,6 @@ name: Build Reward Admin Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [android-app]
-    paths:
-      - 'lib/admin_home.dart'
 
 permissions:
   contents: write
