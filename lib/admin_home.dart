@@ -1064,7 +1064,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
   Widget profilePage() {
     return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:profileFuture,builder:(context,snapshot){
       if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-      if(snapshot.hasError)return Center(child:Text('تعذر تحميل سيرة المستخدم: \${snapshot.error}',style:const TextStyle(color:muted)));
+      if(snapshot.hasError)return Center(child:Text('تعذر تحميل سيرة المستخدم: ${snapshot.error}',style:const TextStyle(color:muted)));
       final data=snapshot.data??{};
       final profile=data['profile'] is Map?Map<String,dynamic>.from(data['profile']):<String,dynamic>{};
       final wallet=data['wallet'] is Map?Map<String,dynamic>.from(data['wallet']):<String,dynamic>{};
