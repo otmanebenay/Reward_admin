@@ -1346,136 +1346,169 @@ class _UserManagementPageState extends State<UserManagementPage> {
   Future<void> _adjustWallet() async {
     final amount=TextEditingController();
     final reason=TextEditingController();
-    String operation='add';
-    String deductionReason='other';
-    String? selectedTaskId;
+    String? operation;
+    String deductionReason='task';
+    String? selectedRecordId;
     List<Map<String,dynamic>> taskRows=[];
+    List<Map<String,dynamic>> referralRows=[];
+    var availableBalance=0;
     try {
       final profile=await profileFuture;
+      final wallet=Map<String,dynamic>.from(profile['wallet'] as Map? ?? const {});
+      availableBalance=int.tryParse(wallet['available_points']?.toString()??'0')??0;
       taskRows=List<Map<String,dynamic>>.from(profile['tasks'] as List? ?? const [])
-        .where((t)=>(['approved','rejected','credited','reversed'].contains(t['status']) ) &&
+        .where((t)=>(['approved','rejected','credited','reversed'].contains(t['status'])) &&
           ((int.tryParse(t['awarded_points']?.toString()??'0')??0)-
            (int.tryParse(t['reversed_points']?.toString()??'0')??0))>0).toList();
+      final raw=await Supabase.instance.client.rpc('admin_list_user_referrals',params:{'p_user_id':selectedUser!['id']});
+      referralRows=List<Map<String,dynamic>>.from(raw as List)
+        .where((r)=>(int.tryParse(r['awarded_points']?.toString()??'0')??0)-
+          (int.tryParse(r['reversed_points']?.toString()??'0')??0)>0).toList();
     } catch (_) {}
 
     final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>StatefulBuilder(
       builder:(ctx,setForm)=>AlertDialog(
-        title:const Text('إضافة أو خصم النقاط'),
+        title:const Text('إدارة نقاط المستخدم'),
         content:SizedBox(width:460,child:SingleChildScrollView(child:Column(
           mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            DropdownButtonFormField<String>(
-              value:operation,decoration:const InputDecoration(labelText:'نوع العملية'),
-              items:const[
-                DropdownMenuItem(value:'add',child:Text('إضافة نقاط')),
-                DropdownMenuItem(value:'deduct',child:Text('خصم نقاط')),
-              ],onChanged:(v)=>setForm(()=>operation=v??'add'),
-            ),
-            if(operation=='deduct') ...[
-              const SizedBox(height:8),
-              DropdownButtonFormField<String>(
-                value:deductionReason,decoration:const InputDecoration(labelText:'سبب الخصم'),
-                items:const[
-                  DropdownMenuItem(value:'task',child:Text('مهمة لا تستوفي الشروط')),
-                  DropdownMenuItem(value:'other',child:Text('سبب آخر')),
-                ],onChanged:(v)=>setForm(()=>deductionReason=v??'other'),
-              ),
-              if(deductionReason=='task'&&taskRows.isEmpty)
-                const Padding(padding:EdgeInsets.only(top:8),child:Text('لا توجد مهام معتمدة لها مكافأة قابلة للخصم.',style:TextStyle(color:Color(0xFFFBBF24),fontSize:11))),
-              if(deductionReason=='task'&&taskRows.isNotEmpty) ...[
+            Text('الرصيد المتاح حالياً: '+availableBalance.toString()+' نقطة',
+              style:const TextStyle(color:Color(0xFFCBD5E1),fontWeight:FontWeight.w700)),
+            const SizedBox(height:10),
+            Row(children:[
+              Expanded(child:ElevatedButton.icon(
+                onPressed:()=>setForm(()=>operation='add'),
+                icon:const Icon(Icons.add_circle_outline),label:const Text('إضافة نقاط'),
+                style:ElevatedButton.styleFrom(backgroundColor:const Color(0xFF16834A),foregroundColor:Colors.white,
+                  padding:const EdgeInsets.symmetric(vertical:13),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5))))),
+              const SizedBox(width:8),
+              Expanded(child:ElevatedButton.icon(
+                onPressed:()=>setForm(()=>operation='deduct'),
+                icon:const Icon(Icons.remove_circle_outline),label:const Text('خصم نقاط'),
+                style:ElevatedButton.styleFrom(backgroundColor:const Color(0xFFB4232F),foregroundColor:Colors.white,
+                  padding:const EdgeInsets.symmetric(vertical:13),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5))))),
+            ]),
+            if(operation!=null) ...[
+              const SizedBox(height:12),
+              Container(padding:const EdgeInsets.all(10),
+                decoration:BoxDecoration(color:const Color(0xFF172337),border:Border.all(color:const Color(0xFF52627A)),borderRadius:BorderRadius.circular(5)),
+                child:Text(operation=='add'?'عملية إضافة نقاط':'عملية خصم نقاط',
+                  style:TextStyle(color:operation=='add'?const Color(0xFF34D399):const Color(0xFFF87171),fontWeight:FontWeight.w800))),
+              if(operation=='deduct') ...[
                 const SizedBox(height:8),
                 DropdownButtonFormField<String>(
-                  value:selectedTaskId,isExpanded:true,
-                  decoration:const InputDecoration(labelText:'اختر المهمة من سجل المستخدم'),
-                  items:taskRows.map((t){
-                    final earned=(int.tryParse(t['awarded_points']?.toString()??'0')??0)-
-                      (int.tryParse(t['reversed_points']?.toString()??'0')??0);
-                    return DropdownMenuItem<String>(
-                      value:t['id'].toString(),
-                      child:Text((t['company']??'Reward').toString()+' • '+(t['title_ar']??'مهمة').toString()+' • '+(t['task_type']??'—').toString()+' • '+earned.toString()+' نقطة',
-                        maxLines:2,overflow:TextOverflow.ellipsis),
-                    );
-                  }).toList(),
-                  onChanged:(v)=>setForm((){
-                    selectedTaskId=v;
-                    final matches=taskRows.where((t)=>t['id'].toString()==v);
-                    if(matches.isNotEmpty){
-                      final task=matches.first;
-                      final earned=(int.tryParse(task['awarded_points']?.toString()??'0')??0)-
-                        (int.tryParse(task['reversed_points']?.toString()??'0')??0);
-                      amount.text=earned.toString();
-                    }
-                  }),
+                  value:deductionReason,decoration:const InputDecoration(labelText:'سبب الخصم'),
+                  items:const[
+                    DropdownMenuItem(value:'task',child:Text('مهمة لا تستوفي الشروط')),
+                    DropdownMenuItem(value:'referral',child:Text('إحالة غير مستحقة')),
+                    DropdownMenuItem(value:'provider',child:Text('مكافأة عرض غير مستحقة')),
+                    DropdownMenuItem(value:'other',child:Text('سبب آخر')),
+                  ],
+                  onChanged:(v)=>setForm((){deductionReason=v??'other';selectedRecordId=null;amount.clear();}),
                 ),
-                if(selectedTaskId!=null) ...[
+                if(deductionReason=='task'||deductionReason=='provider') ...[
                   const SizedBox(height:8),
-                  Builder(builder:(ctx){
-                    final matches=taskRows.where((t)=>t['id'].toString()==selectedTaskId);
-                    if(matches.isEmpty)return const SizedBox.shrink();
-                    final task=matches.first;
-                    return Container(
-                      padding:const EdgeInsets.all(10),
-                      decoration:BoxDecoration(color:const Color(0xFF172337),border:Border.all(color:const Color(0xFF52627A)),borderRadius:BorderRadius.circular(5)),
-                      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                        Text('الشركة: '+(task['company']??'Reward').toString(),style:const TextStyle(fontWeight:FontWeight.w700)),
-                        Text('المهمة / العرض: '+(task['title_ar']??'—').toString()),
-                        Text('النوع: '+(task['task_type']??'—').toString()),
-                        Text('تاريخ الإنجاز: '+(task['completed_at']??'—').toString()),
-                        Text('الحالة: '+(task['status']??'—').toString()),
-                        Text('المكافأة الأصلية: '+(task['awarded_points']??0).toString()+' نقطة'),
-                        Text('المخصوم سابقاً: '+(task['reversed_points']??0).toString()+' نقطة'),
-                      ]),
-                    );
-                  }),
+                  if(taskRows.where((t)=>deductionReason=='provider'?t['record_type']=='provider':t['record_type']!='provider').isEmpty)
+                    const Text('لا توجد سجلات مكافآت قابلة للخصم.',style:TextStyle(color:Color(0xFFFBBF24),fontSize:11))
+                  else DropdownButtonFormField<String>(
+                    value:selectedRecordId,isExpanded:true,
+                    decoration:InputDecoration(labelText:deductionReason=='task'?'سجل المهام':'سجل العروض والشركات'),
+                    items:taskRows.where((t)=>deductionReason=='provider'?t['record_type']=='provider':t['record_type']!='provider').map((t){
+                      final outstanding=(int.tryParse(t['awarded_points']?.toString()??'0')??0)-(int.tryParse(t['reversed_points']?.toString()??'0')??0);
+                      return DropdownMenuItem<String>(value:t['id'].toString(),
+                        child:Text((t['company']??'Reward').toString()+' • '+(t['title_ar']??'مهمة').toString()+' • '+outstanding.toString()+' نقطة',maxLines:2,overflow:TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged:(v)=>setForm((){
+                      selectedRecordId=v;
+                      final rows=taskRows.where((t)=>t['id'].toString()==v);
+                      if(rows.isNotEmpty){
+                        final t=rows.first;
+                        final outstanding=(int.tryParse(t['awarded_points']?.toString()??'0')??0)-(int.tryParse(t['reversed_points']?.toString()??'0')??0);
+                        amount.text=math.min(outstanding,availableBalance).toString();
+                      }
+                    }),
+                  ),
+                  if(selectedRecordId!=null)
+                    Padding(padding:const EdgeInsets.only(top:6),child:Text(
+                      'سيكون الحد الأقصى للخصم '+math.min(
+                        (int.tryParse(taskRows.firstWhere((t)=>t['id'].toString()==selectedRecordId)['awarded_points']?.toString()??'0')??0)-
+                        (int.tryParse(taskRows.firstWhere((t)=>t['id'].toString()==selectedRecordId)['reversed_points']?.toString()??'0')??0),
+                        availableBalance).toString()+' نقطة حسب الرصيد المتاح.',
+                      style:const TextStyle(color:Color(0xFFFBBF24),fontSize:10))),
+                ],
+                if(deductionReason=='referral') ...[
+                  const SizedBox(height:8),
+                  if(referralRows.isEmpty)
+                    const Text('لا توجد مكافآت إحالة قابلة للخصم.',style:TextStyle(color:Color(0xFFFBBF24),fontSize:11))
+                  else DropdownButtonFormField<String>(
+                    value:selectedRecordId,isExpanded:true,decoration:const InputDecoration(labelText:'سجل الإحالات'),
+                    items:referralRows.map((r){
+                      final outstanding=(int.tryParse(r['awarded_points']?.toString()??'0')??0)-(int.tryParse(r['reversed_points']?.toString()??'0')??0);
+                      return DropdownMenuItem<String>(value:r['referral_id'].toString(),
+                        child:Text((r['relationship']=='inviter'?'صاحب الدعوة':'المدعو')+' • '+(r['referral_status']??'').toString()+' • '+outstanding.toString()+' نقطة',maxLines:2,overflow:TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged:(v)=>setForm((){
+                      selectedRecordId=v;
+                      final rows=referralRows.where((r)=>r['referral_id'].toString()==v);
+                      if(rows.isNotEmpty){
+                        final r=rows.first;
+                        final outstanding=(int.tryParse(r['awarded_points']?.toString()??'0')??0)-(int.tryParse(r['reversed_points']?.toString()??'0')??0);
+                        amount.text=math.min(outstanding,availableBalance).toString();
+                      }
+                    }),
+                  ),
                 ],
               ],
+              const SizedBox(height:8),
+              TextField(controller:amount,keyboardType:TextInputType.number,
+                decoration:InputDecoration(labelText:operation=='add'?'عدد النقاط المراد إضافتها':'عدد النقاط المراد خصمها')),
+              const SizedBox(height:8),
+              TextField(controller:reason,maxLines:3,
+                decoration:InputDecoration(labelText:operation=='add'?'سبب الإضافة':'توضيح سبب الخصم')),
             ],
-            const SizedBox(height:8),
-            TextField(controller:amount,keyboardType:TextInputType.number,
-              decoration:InputDecoration(labelText:operation=='add'?'عدد النقاط المراد إضافتها':'عدد النقاط المراد خصمها')),
-            const SizedBox(height:8),
-            TextField(controller:reason,maxLines:3,
-              decoration:InputDecoration(labelText:deductionReason=='task'?'سبب عدم استيفاء المهمة':'سبب العملية (5 أحرف على الأقل)')),
           ],
         ))),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تأكيد العملية')),
+          if(operation!=null) FilledButton(
+            onPressed:()=>Navigator.pop(ctx,true),
+            style:FilledButton.styleFrom(backgroundColor:operation=='add'?const Color(0xFF16834A):const Color(0xFFB4232F)),
+            child:Text(operation=='add'?'تأكيد الإضافة':'تأكيد الخصم')),
         ],
       ),
     ))??false;
 
     if(ok){
       final value=int.tryParse(amount.text.trim());
-      if(value==null||value<=0||reason.text.trim().length<5){
-        toast('أدخل مبلغاً موجباً وسبباً لا يقل عن 5 أحرف.');
-      } else if(operation=='deduct'&&deductionReason=='task'&&selectedTaskId==null){
-        toast('اختر المهمة المطلوب مراجعة مكافأتها.');
-      } else {
+      if(operation==null) toast('اختر إضافة النقاط أو خصمها أولاً.');
+      else if(value==null||value<=0||reason.text.trim().length<5) toast('أدخل مبلغاً موجباً وسبباً لا يقل عن 5 أحرف.');
+      else if(operation=='deduct'&&value>availableBalance) toast('المبلغ يتجاوز الرصيد المتاح ('+availableBalance.toString()+' نقطة).');
+      else if(operation=='deduct'&&deductionReason!='other'&&selectedRecordId==null) toast('اختر السجل المرتبط بالخصم.');
+      else {
         try{
           if(operation=='deduct'&&deductionReason=='task'){
-            final selected=taskRows.where((t)=>t['id'].toString()==selectedTaskId);
-            if(selected.isEmpty) throw Exception('المهمة المحددة غير موجودة في السجل.');
-            final task=selected.first;
-            if(task['record_type']=='provider'){
-              await Supabase.instance.client.rpc('admin_revoke_provider_reward',params:{
-                'p_provider_key':task['provider_key'],'p_event_id':selectedTaskId,
-                'p_points':value,'p_reason':reason.text.trim(),
-              });
-            } else {
-              await Supabase.instance.client.rpc('admin_revoke_task_reward',params:{
-                'p_completion_id':selectedTaskId,'p_points':value,'p_reason':reason.text.trim(),
-              });
-            }
+            final task=taskRows.firstWhere((t)=>t['id'].toString()==selectedRecordId);
+            final outstanding=(int.tryParse(task['awarded_points']?.toString()??'0')??0)-(int.tryParse(task['reversed_points']?.toString()??'0')??0);
+            await Supabase.instance.client.rpc('admin_revoke_task_reward',params:{
+              'p_completion_id':selectedRecordId,'p_points':value,'p_reason':reason.text.trim()});
+            toast(value<outstanding?'تم خصم '+value.toString()+' نقطة؛ المتبقي '+(outstanding-value).toString()+' نقطة.':'تم خصم مكافأة المهمة بالكامل وإشعار المستخدم.');
+          } else if(operation=='deduct'&&deductionReason=='provider'){
+            final task=taskRows.firstWhere((t)=>t['id'].toString()==selectedRecordId);
+            await Supabase.instance.client.rpc('admin_revoke_provider_reward',params:{
+              'p_provider_key':task['provider_key'],'p_event_id':selectedRecordId,'p_points':value,'p_reason':reason.text.trim()});
+            toast('تم استرجاع نقاط العرض وإشعار المستخدم.');
+          } else if(operation=='deduct'&&deductionReason=='referral'){
+            final referral=referralRows.firstWhere((r)=>r['referral_id'].toString()==selectedRecordId);
+            final outstanding=(int.tryParse(referral['awarded_points']?.toString()??'0')??0)-(int.tryParse(referral['reversed_points']?.toString()??'0')??0);
+            await Supabase.instance.client.rpc('admin_revoke_referral_reward',params:{
+              'p_referral_id':selectedRecordId,'p_user_id':selectedUser!['id'],'p_points':value,'p_reason':reason.text.trim()});
+            toast(value<outstanding?'تم خصم '+value.toString()+' نقطة من مكافأة الإحالة؛ المتبقي '+(outstanding-value).toString()+' نقطة.':'تم استرجاع مكافأة الإحالة بالكامل وإشعار المستخدم.');
           } else {
             await Supabase.instance.client.rpc('admin_adjust_user_wallet_v2',params:{
-              'p_user_id':selectedUser!['id'],
-              'p_points':operation=='add'?value:-value,
-              'p_reason':reason.text.trim(),
-            });
+              'p_user_id':selectedUser!['id'],'p_points':operation=='add'?value:-value,'p_reason':reason.text.trim()});
+            toast(operation=='add'?'تمت إضافة النقاط وإشعار المستخدم داخل التطبيق.':'تم خصم النقاط وإشعار المستخدم داخل التطبيق.');
           }
-          toast('تم تنفيذ العملية وتسجيلها وإرسال إشعار للمستخدم داخل التطبيق.');
           refreshAll();
-        }catch(e){toast('تعذر تنفيذ العملية: $e');}
+        }catch(e){toast('تعذر تنفيذ العملية: '+e.toString());}
       }
     }
     amount.dispose();reason.dispose();
