@@ -977,7 +977,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         children:[
           sectionCard('الحسابات والمستخدمون','بحث وفتح ملف المستخدم',Icons.people_alt_outlined,blue,()=>setState(()=>screen='accounts')),
           sectionCard('مركز المخاطر','إشارات النشاط غير المعتاد',Icons.shield_outlined,yellow,()=>setState(()=>screen='risk')),
-          sectionCard('سيرة المستخدم','وثيقة تعريف شاملة من 17 قسماً',Icons.person_search_outlined,purple,()=>toast('افتح سيرة المستخدم من نتيجة البحث أولاً.')),
+          sectionCard('سيرة المستخدم','وثيقة تعريف شاملة من 17 قسماً',Icons.person_search_outlined,purple,()=>setState(()=>screen='resumeUsers')),
         ],
       ),
       const SizedBox(height:14),
@@ -987,10 +987,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
     ]));
   }
 
-  Widget userList() {
+  Widget userList(bool walletMode, {bool resumeMode = false}) {
     return Container(color:bg,child:Column(children:[
-      pageHeader('الحسابات والمستخدمون',
-        subtitle:'البحث باسم المستخدم أو رقم المستخدم',
+      pageHeader(resumeMode?'اختيار مستخدم للسيرة':walletMode?'المحافظ والأرصدة':'الحسابات والمستخدمون',
+        subtitle:resumeMode?'اختر المستخدم لفتح وثيقة سيرته ذات الأقسام الـ17':walletMode?'عرض الرصيد المتاح والمحجوز لكل مستخدم':'البحث باسم المستخدم أو رقم المستخدم',
         onBack:()=>setState(()=>screen='hub')),
       Padding(padding:const EdgeInsets.fromLTRB(14,0,14,10),child:TextField(
         controller:search,
@@ -1037,10 +1037,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
             return Card(color:panel,elevation:0,margin:const EdgeInsets.only(bottom:8),shape:RoundedRectangleBorder(
               borderRadius:BorderRadius.circular(13),side:const BorderSide(color:Color(0xFF34445B))),
               child:ListTile(
-                onTap:()=>openProfile(row),
+                onTap:()=>resumeMode?openResumeProfile(row):openProfile(row),
                 leading:CircleAvatar(backgroundColor:blue.withOpacity(.14),child:Icon(Icons.person_outline,color:blue)),
                 title:Text(username(row),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13)),
-                subtitle:Text('ID: ${publicId(row)} • ${row['display_name']??'—'}',
+                subtitle:Text(walletMode?'ID: ${publicId(row)} • متاح: ${points(row['available_points'])} • محجوز: ${points(row['reserved_points'])}':'ID: ${publicId(row)} • ${row['display_name']??'—'}',
                   style:const TextStyle(color:muted,fontSize:10)),
                 trailing:Column(mainAxisAlignment:MainAxisAlignment.center,crossAxisAlignment:CrossAxisAlignment.end,children:[
                   Text(deleted?'محذوف':blocked?'محظور':'نشط',style:TextStyle(color:deleted?yellow:blocked?const Color(0xFFF87171):green,fontSize:10,fontWeight:FontWeight.w800)),
@@ -1058,6 +1058,14 @@ class _UserManagementPageState extends State<UserManagementPage> {
       profileTab='overview';
       profileFuture=loadProfile(user['id'].toString());
       screen='profile';
+    });
+  }
+
+  void openResumeProfile(Map<String,dynamic> user) {
+    setState((){
+      selectedUser=Map<String,dynamic>.from(user);
+      profileFuture=loadProfile(user['id'].toString());
+      screen='resume';
     });
   }
 
@@ -1087,7 +1095,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
     );
   }
 
-  Widget profilePage() {
+
+  Widget resumePage() {
     return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:profileFuture,builder:(context,snapshot){
       if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
       if(snapshot.hasError)return Center(child:Text('تعذر تحميل سيرة المستخدم: ${snapshot.error}',style:const TextStyle(color:muted)));
@@ -1199,6 +1208,83 @@ class _UserManagementPageState extends State<UserManagementPage> {
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>setState(()=>screen='actions'),
           icon:const Icon(Icons.tune,size:18),label:const Text('إجراءات المستخدم'),
           style:FilledButton.styleFrom(backgroundColor:blue,foregroundColor:bg))),
+      ]);
+    }));
+  }
+
+
+  Widget profilePage() {
+    final user=selectedUser!;
+    return Container(color:bg,child:FutureBuilder<Map<String,dynamic>>(future:profileFuture,builder:(context,snapshot){
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snapshot.hasError)return Center(child:Text('تعذر تحميل ملف المستخدم: ${snapshot.error}',style:const TextStyle(color:muted)));
+      final data=snapshot.data??{};
+      final profile=data['profile'] is Map?Map<String,dynamic>.from(data['profile']):<String,dynamic>{};
+      final wallet=data['wallet'] is Map?Map<String,dynamic>.from(data['wallet']):<String,dynamic>{};
+      final control=data['control'] is Map?Map<String,dynamic>.from(data['control']):<String,dynamic>{};
+      final tasks=data['tasks'] is List?List<Map<String,dynamic>>.from(data['tasks']):<Map<String,dynamic>>[];
+      final referrals=data['referrals'] is List?List<Map<String,dynamic>>.from(data['referrals']):<Map<String,dynamic>>[];
+      final transactions=data['transactions'] is List?List<Map<String,dynamic>>.from(data['transactions']):<Map<String,dynamic>>[];
+      final redemptions=data['redemptions'] is List?List<Map<String,dynamic>>.from(data['redemptions']):<Map<String,dynamic>>[];
+      final verifications=data['verifications'] is List?List<Map<String,dynamic>>.from(data['verifications']):<Map<String,dynamic>>[];
+      final restrictions=data['restrictions'] is List?List<Map<String,dynamic>>.from(data['restrictions']):<Map<String,dynamic>>[];
+      final securityBlocks=data['security_blocks'] is List?List<Map<String,dynamic>>.from(data['security_blocks']):<Map<String,dynamic>>[];
+      final accountStatus=control['account_status']?.toString()??'active';
+      return ListView(padding:const EdgeInsets.only(bottom:24),children:[
+        Padding(padding:const EdgeInsets.fromLTRB(14,12,14,10),child:Row(children:[
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('ملف المستخدم',style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+            Text('${username(profile)} • ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:11)),
+          ])),
+          IconButton(onPressed:()=>setState(()=>screen='accounts'),icon:const Icon(Icons.arrow_forward,color:Colors.white)),
+        ])),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Container(
+          padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFF34445B))),
+          child:Row(children:[
+            const CircleAvatar(radius:23,backgroundColor:Color(0x223B82F6),child:Icon(Icons.person,color:blue,size:24)),
+            const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(username(profile),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
+              Text('رقم المستخدم: ${publicId(profile)}',style:const TextStyle(color:muted,fontSize:10)),
+            ])),
+            Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(
+              color:accountStatus=='active'?green.withOpacity(.13):yellow.withOpacity(.13),borderRadius:BorderRadius.circular(20)),
+              child:Text(accountStatus=='active'?'نشط':accountStatus=='blocked'?'محظور':'محذوف',
+                style:TextStyle(color:accountStatus=='active'?green:yellow,fontSize:10,fontWeight:FontWeight.w800))),
+          ]),
+        )),
+        const SizedBox(height:10),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Row(children:[
+          for(final item in [('overview','نظرة عامة',Icons.dashboard_outlined),('account','الحساب',Icons.person_outline),('activity','النشاط',Icons.timeline_outlined),('wallet','المحفظة',Icons.account_balance_wallet_outlined)])
+            Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(end:5),child:OutlinedButton(
+              onPressed:()=>setState(()=>profileTab=item.$1),
+              style:OutlinedButton.styleFrom(
+                backgroundColor:profileTab==item.$1?blue.withOpacity(.18):panel,
+                foregroundColor:profileTab==item.$1?Colors.white:muted,
+                side:BorderSide(color:profileTab==item.$1?blue:const Color(0xFF34445B)),
+                padding:const EdgeInsets.symmetric(horizontal:3,vertical:10),
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(10)),
+              ),
+              child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Icon(item.$3,size:16),const SizedBox(height:3),
+                Text(item.$2,style:const TextStyle(fontSize:9,fontWeight:FontWeight.w700)),
+              ]),
+            ))),
+        ])),
+        const SizedBox(height:10),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:_profileTabContent(
+          profileTab,profile,wallet,control,tasks,referrals,transactions,redemptions,verifications,restrictions,securityBlocks)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+          child: SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: () => setState(() => screen = 'actions'),
+            icon: const Icon(Icons.tune, size: 18),
+            label: const Text('إجراءات المستخدم', style: TextStyle(fontWeight: FontWeight.w800)),
+            style: FilledButton.styleFrom(backgroundColor: blue, foregroundColor: bg,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+          )),
+        ),
       ]);
     }));
   }
@@ -2140,8 +2226,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
   Widget build(BuildContext context) {
     if(!{'owner','admin'}.contains(widget.role))return const Center(child:Text('لا تملك صلاحية إدارة المستخدمين.'));
     switch(screen){
-      case 'accounts':return userList();
-      
+      case 'accounts':return userList(false);
+      case 'resumeUsers':return userList(false,resumeMode:true);
+      case 'resume':return selectedUser==null?hub():resumePage();
+      case 'wallets':return userList(true);
       case 'risk':return riskPage();
       case 'profile':return selectedUser==null?hub():profilePage();
       case 'actions':return selectedUser==null?hub():actionsPage();
