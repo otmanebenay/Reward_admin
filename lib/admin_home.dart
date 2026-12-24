@@ -1814,6 +1814,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     } else if (ok) { toast('حدد خدمة واحدة على الأقل.'); }
   }
 
+  // The app-wide service restriction excludes sign-in and the in-app support/appeal flow.
   Future<void> _restrictAll() async {
     final reason=TextEditingController();
     final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
