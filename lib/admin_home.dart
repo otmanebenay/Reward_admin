@@ -11,8 +11,11 @@ void pushAdminDetailPage(
   required String title,
   required List<Widget> children,
 }) {
+  final inheritedTheme = Theme.of(context);
   Navigator.of(context).push<void>(MaterialPageRoute(
-    builder: (routeContext) => Scaffold(
+    builder: (routeContext) => Theme(
+      data: inheritedTheme,
+      child: Scaffold(
       appBar: AppBar(
         title: Text(title),
         leading: IconButton(
@@ -27,6 +30,7 @@ void pushAdminDetailPage(
           children: children,
         ),
       ),
+    ),
     ),
   ));
 }
@@ -84,8 +88,12 @@ Future<T?> showAdminPage<T>({
     );
   }
 
+  final inheritedTheme = Theme.of(context);
   return Navigator.of(context).push<T>(MaterialPageRoute<T>(
-    builder: (routeContext) => pageFor(builder(routeContext), routeContext),
+    builder: (routeContext) => Theme(
+      data: inheritedTheme,
+      child: pageFor(builder(routeContext), routeContext),
+    ),
   ));
 }
 
@@ -1286,14 +1294,20 @@ class _UserManagementPageState extends State<UserManagementPage> {
     ))??false;
   }
 
-  Future<void> runUserAction(String action,{Map<String,dynamic> payload=const {}}) async {
+  Future<bool> runUserAction(String action,{Map<String,dynamic> payload=const {}}) async {
     try {
       await Supabase.instance.client.rpc('admin_user_action',params:{
         'p_user_id':selectedUser!['id'],'p_action':action,'p_payload':payload,
       });
-      toast('تم تنفيذ الإجراء وتسجيله في سجل العمليات.');
-      refreshAll();
-    } catch(e) { toast('تعذر تنفيذ الإجراء: $e'); }
+      if (mounted) {
+        toast('تم تنفيذ الإجراء وتسجيله في سجل العمليات.');
+        refreshAll();
+      }
+      return true;
+    } catch(e) {
+      if (mounted) toast('تعذر تنفيذ الإجراء: $e');
+      return false;
+    }
   }
 
   Future<void> _editUser() async {
@@ -1316,7 +1330,9 @@ class _UserManagementPageState extends State<UserManagementPage> {
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ'))],
     ))??false;
     if(ok){
-      try{
+      if(first.text.trim().isEmpty || last.text.trim().isEmpty) {
+        toast('يرجى إدخال الاسم الشخصي والنسب.');
+      } else try{
         await Supabase.instance.client.rpc('admin_update_user_profile',params:{
           'p_user_id':selectedUser!['id'],'p_first_name':first.text.trim(),'p_last_name':last.text.trim(),
           'p_phone':phone.text.trim(),'p_city':city.text.trim(),'p_postal_code':postal.text.trim(),
@@ -1339,9 +1355,12 @@ class _UserManagementPageState extends State<UserManagementPage> {
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تنفيذ'))],
     ))??false;
     if(ok){
-      try{
+      final points=int.tryParse(amount.text.trim());
+      if(points==null || points==0 || reason.text.trim().length<5) {
+        toast('أدخل عدداً غير صفري من النقاط وسبباً لا يقل عن 5 أحرف.');
+      } else try{
         await Supabase.instance.client.rpc('admin_adjust_user_wallet',params:{
-          'p_user_id':selectedUser!['id'],'p_points':int.parse(amount.text.trim()),'p_reason':reason.text.trim(),
+          'p_user_id':selectedUser!['id'],'p_points':points,'p_reason':reason.text.trim(),
         });
         toast('تم تعديل الرصيد وتسجيل المعاملة.');refreshAll();
       }catch(e){toast('تعذر تعديل الرصيد: $e');}
@@ -1361,8 +1380,12 @@ class _UserManagementPageState extends State<UserManagementPage> {
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('منح المكافأة'))],
     ))??false;
     if(ok){
-      try{await runUserAction('grant_points',payload:{'points':int.parse(amount.text.trim()),'reason':reason.text.trim()});}
-      catch(e){toast('تعذر منح المكافأة: $e');}
+      final points=int.tryParse(amount.text.trim());
+      if(points==null || points<=0 || points>1000000 || reason.text.trim().length<5) {
+        toast('أدخل نقاطاً بين 1 و1,000,000 وسبباً لا يقل عن 5 أحرف.');
+      } else {
+        await runUserAction('grant_points',payload:{'points':points,'reason':reason.text.trim()});
+      }
     }
     amount.dispose();reason.dispose();
   }
@@ -1462,12 +1485,20 @@ class _UserManagementPageState extends State<UserManagementPage> {
       )),
     ) ?? false;
     if (ok && selected.isNotEmpty) {
+      if (reason.text.trim().length < 5) {
+        toast('سبب التقييد يجب ألا يقل عن 5 أحرف.');
+        duration.dispose();
+        reason.dispose();
+        return;
+      }
       final hours = int.tryParse(duration.text.trim());
       final ends = hours == null || hours <= 0 ? null : DateTime.now().toUtc().add(Duration(hours: hours)).toIso8601String();
+      var allSucceeded = true;
       for (final service in selected.toList()) {
-        await runUserAction('service_restrict', payload: {'service_key': service, 'reason': reason.text.trim(), 'ends_at': ends});
+        final ok = await runUserAction('service_restrict', payload: {'service_key': service, 'reason': reason.text.trim(), 'ends_at': ends});
+        allSucceeded = allSucceeded && ok;
       }
-      if (mounted) toast('تم إرسال قيود الخدمات المحددة.');
+      if (mounted) toast(allSucceeded ? 'تم تطبيق قيود الخدمات المحددة.' : 'فشل تطبيق قيد واحد أو أكثر؛ راجع الرسائل أعلاه.');
     } else if (ok) { toast('اختر خدمة واحدة على الأقل.'); }
     duration.dispose();
     reason.dispose();
@@ -1515,10 +1546,12 @@ class _UserManagementPageState extends State<UserManagementPage> {
       )),
     ) ?? false;
     if (ok && selected.isNotEmpty) {
+      var allSucceeded = true;
       for (final service in selected.toList()) {
-        await runUserAction('service_unrestrict', payload: {'service_key': service});
+        final ok = await runUserAction('service_unrestrict', payload: {'service_key': service});
+        allSucceeded = allSucceeded && ok;
       }
-      if (mounted) toast('تم إرسال طلب رفع القيود المحددة.');
+      if (mounted) toast(allSucceeded ? 'تم رفع القيود المحددة.' : 'تعذر رفع قيد واحد أو أكثر.');
     } else if (ok) { toast('حدد خدمة واحدة على الأقل.'); }
   }
 
@@ -1530,7 +1563,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تقييد'))],
     ))??false;
-    if(ok)await runUserAction('service_restrict',payload:{'service_key':'app','reason':reason.text.trim(),'ends_at':null});
+    if(ok) {
+      if(reason.text.trim().length<5) toast('سبب التقييد يجب ألا يقل عن 5 أحرف.');
+      else await runUserAction('service_restrict',payload:{'service_key':'app','reason':reason.text.trim(),'ends_at':null});
+    }
     reason.dispose();
   }
 
@@ -1578,9 +1614,15 @@ class _UserManagementPageState extends State<UserManagementPage> {
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حفظ القرار')),
       ],
     )))??false;
-    if(ok)await runUserAction('verification_review',payload:{
-      'verification_id':request['id'],'status':status,'reason':reason.text.trim(),
-    });
+    if(ok) {
+      if(status=='rejected' && reason.text.trim().length<3) {
+        toast('سبب الرفض يجب ألا يقل عن 3 أحرف.');
+      } else {
+        await runUserAction('verification_review',payload:{
+          'verification_id':request['id'],'status':status,'reason':reason.text.trim(),
+        });
+      }
+    }
     reason.dispose();
   }
 
@@ -1672,9 +1714,16 @@ class _UserManagementPageState extends State<UserManagementPage> {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('إسناد المهمة'))],
     ))??false;
-    if(ok)await runUserAction('special_task_create',payload:{
-      'title':title.text.trim(),'description':description.text.trim(),'reward_points':int.tryParse(reward.text.trim())??0,
-    });
+    if(ok) {
+      final points=int.tryParse(reward.text.trim())??0;
+      if(title.text.trim().length<2 || title.text.trim().length>120 || description.text.trim().length>1500 || points<=0 || points>1000000) {
+        toast('تحقق من عنوان المهمة والوصف ومكافأة النقاط.');
+      } else {
+        await runUserAction('special_task_create',payload:{
+          'title':title.text.trim(),'description':description.text.trim(),'reward_points':points,
+        });
+      }
+    }
     title.dispose();description.dispose();reward.dispose();
   }
 
@@ -1689,9 +1738,15 @@ class _UserManagementPageState extends State<UserManagementPage> {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تسجيل الحظر'))],
     ))??false;
-    if(ok)await runUserAction('identifier_block',payload:{
-      'identifier_type':type,'identifier':identifier.text.trim(),'reason':reason.text.trim(),
-    });
+    if(ok) {
+      if(identifier.text.trim().length<3 || identifier.text.trim().length>255 || reason.text.trim().length<5) {
+        toast('أدخل معرفاً صحيحاً وسبب حظر لا يقل عن 5 أحرف.');
+      } else {
+        await runUserAction('identifier_block',payload:{
+          'identifier_type':type,'identifier':identifier.text.trim(),'reason':reason.text.trim(),
+        });
+      }
+    }
     identifier.dispose();reason.dispose();
   }
 
