@@ -1350,7 +1350,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     try {
       final profile=await profileFuture;
       taskRows=List<Map<String,dynamic>>.from(profile['tasks'] as List? ?? const [])
-        .where((t)=>t['status']=='approved' &&
+        .where((t)=>(t['status']=='approved'||t['status']=='rejected') &&
           ((int.tryParse(t['awarded_points']?.toString()??'0')??0)-
            (int.tryParse(t['reversed_points']?.toString()??'0')??0))>0).toList();
     } catch (_) {}
@@ -1460,28 +1460,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
           toast('تم تنفيذ العملية وتسجيلها وإرسال إشعار للمستخدم داخل التطبيق.');
           refreshAll();
         }catch(e){toast('تعذر تنفيذ العملية: $e');}
-      }
-    }
-    amount.dispose();reason.dispose();
-  }
-
-  Future<void> _grantPoints() async {
-    final amount=TextEditingController(),reason=TextEditingController();
-    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('منح مكافأة نقاط خاصة'),
-      content:SizedBox(width:420,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عدد النقاط')),
-        TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'سبب المكافأة')),
-      ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('منح المكافأة'))],
-    ))??false;
-    if(ok){
-      final points=int.tryParse(amount.text.trim());
-      if(points==null || points<=0 || points>1000000 || reason.text.trim().length<5) {
-        toast('أدخل نقاطاً بين 1 و1,000,000 وسبباً لا يقل عن 5 أحرف.');
-      } else {
-        await runUserAction('grant_points',payload:{'points':points,'reason':reason.text.trim()});
       }
     }
     amount.dispose();reason.dispose();
@@ -1926,31 +1904,6 @@ class _UserManagementPageState extends State<UserManagementPage> {
     ))??false;
     if(ok)await runUserAction('note_set',payload:{'note':note.text.trim()});
     note.dispose();
-  }
-
-  Future<void> _createSpecialTask() async {
-    final title=TextEditingController(),description=TextEditingController(),reward=TextEditingController(text:'50');
-    final ok=await showAdminPage<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('إسناد مهمة خاصة'),
-      content:SizedBox(width:430,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان المهمة')),
-        TextField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'الوصف والتعليمات')),
-        TextField(controller:reward,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'مكافأة الإنجاز بالنقاط')),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('إسناد المهمة'))],
-    ))??false;
-    if(ok) {
-      final points=int.tryParse(reward.text.trim())??0;
-      if(title.text.trim().length<2 || title.text.trim().length>120 || description.text.trim().length>1500 || points<=0 || points>1000000) {
-        toast('تحقق من عنوان المهمة والوصف ومكافأة النقاط.');
-      } else {
-        await runUserAction('special_task_create',payload:{
-          'title':title.text.trim(),'description':description.text.trim(),'reward_points':points,
-        });
-      }
-    }
-    title.dispose();description.dispose();reward.dispose();
   }
 
   Future<void> _blockIdentifier(String type) async {
