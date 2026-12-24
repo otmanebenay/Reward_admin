@@ -1387,6 +1387,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
                 style:ElevatedButton.styleFrom(backgroundColor:const Color(0xFFB4232F),foregroundColor:Colors.white,
                   padding:const EdgeInsets.symmetric(vertical:13),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(5))))),
             ]),
+            if(operation=='deduct'&&availableBalance<=0)
+              const Padding(padding:EdgeInsets.only(top:8),child:Text('لا يوجد رصيد متاح للخصم حالياً.',style:TextStyle(color:Color(0xFFFBBF24),fontSize:11))),
             if(operation!=null) ...[
               const SizedBox(height:12),
               Container(padding:const EdgeInsets.all(10),
