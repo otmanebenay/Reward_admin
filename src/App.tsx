@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import {
-  Activity, ArrowDownToLine, ArrowUpRight, Bell, ChartNoAxesCombined,
-  CheckCircle2, ChevronDown, CircleDollarSign, ClipboardList, CreditCard,
+  Activity, ArrowUpRight, Bell, ChartNoAxesCombined,
+  CheckCircle2, ClipboardList, CreditCard,
   LayoutDashboard, LifeBuoy, LogOut, Menu, Plus, Search, Settings, ShieldCheck,
   Users, Wallet, X, Pencil, Trash2, RefreshCw, Package, Eye, EyeOff,
 } from "lucide-react";
