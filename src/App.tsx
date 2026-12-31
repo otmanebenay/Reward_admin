@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import {
   Activity, ArrowDownToLine, ArrowUpRight, Bell, ChartNoAxesCombined,
@@ -112,12 +112,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authorized && active === "store") void loadStore();
-  }, [authorized, active, loadStore]);
+    if (authorized) void loadStore();
+  }, [authorized, loadStore]);
 
   const activeCategoryCount = useMemo(() => categories.filter((item) => item.is_enabled).length, [categories]);
 
-  async function signIn(event: React.FormEvent) {
+  async function signIn(event: FormEvent) {
     event.preventDefault();
     setLoginBusy(true);
     setLoginError("");
