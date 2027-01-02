@@ -3326,7 +3326,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
       'gift_card':'بطاقات الهدايا', 'mobile_topup':'تعبئة الهاتف',
       'game_topup':'شحن الألعاب', 'subscription':'الاشتراكات',
     };
-    final available = categories.where((c) => products.containsKey(c['category_key']?.toString())).toList();
+    final available = categories.where((c) => c['is_enabled'] == true && products.containsKey(c['category_key']?.toString())).toList();
     if (available.isEmpty) { toast('لا توجد فئات مفعّلة متوافقة مع معالج إضافة المنتجات.'); return; }
     String category = available.first['category_key'].toString();
     String productName = products[category]!.first['name']!;
@@ -3536,7 +3536,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     String? settingsError;
     try {
       final settings = await Supabase.instance.client.from('reward_store_settings').select('store_enabled').eq('id', 1).maybeSingle();
-      storeEnabled = settings?['store_enabled'] == true;
+      storeEnabled = settings == null ? true : settings['store_enabled'] == true;
     } catch (error) { settingsError = error.toString(); }
     return {'catalog': catalog, 'categories': categories, 'redemptions': redemptions, 'categoriesError': categoriesError, 'redemptionsError': redemptionsError, 'storeEnabled': storeEnabled, 'settingsError': settingsError};
   }
