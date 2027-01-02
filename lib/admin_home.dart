@@ -3115,8 +3115,41 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
   }
 
   Future<List<Map<String,dynamic>>> loadCategories() async {
-    final rows = await Supabase.instance.client.from('reward_store_categories').select('category_key,title_ar').eq('is_enabled', true).order('title_ar');
+    final rows = await Supabase.instance.client.from('reward_store_categories').select('category_key,title_ar,is_enabled').order('title_ar');
     return List<Map<String,dynamic>>.from(rows);
+  }
+
+  Future<void> toggleStoreCategory(Map<String,dynamic> category) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await Supabase.instance.client.rpc('admin_update_reward_store_category', params: {
+        'p_category_key': category['category_key'],
+        'p_is_enabled': category['is_enabled'] != true,
+      });
+      toast(category['is_enabled'] == true ? 'تم إيقاف التصنيف.' : 'تم تفعيل التصنيف.');
+      if (mounted) setState(() => version++);
+    } catch (e) {
+      toast('تعذر تغيير حالة التصنيف: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> toggleRewardStore(bool enabled) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await Supabase.instance.client.rpc('admin_update_reward_store_settings', params: {
+        'p_store_enabled': enabled,
+      });
+      toast(enabled ? 'تم تشغيل متجر المكافآت.' : 'تم إيقاف متجر المكافآت.');
+      if (mounted) setState(() => version++);
+    } catch (e) {
+      toast('تعذر تغيير حالة المتجر: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<List<Map<String,dynamic>>> loadRedemptions() async {
@@ -3136,7 +3169,8 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
   }
 
   Future<void> editReward([Map<String,dynamic>? item, List<Map<String,dynamic>> categories = const []]) async {
-    if (categories.isEmpty) { toast('لا توجد فئات مفعّلة للمكافآت.'); return; }
+    final editableCategories = categories.where((c) => c['is_enabled'] == true || c['category_key'] == item?['category']).toList();
+    if (editableCategories.isEmpty) { toast('لا توجد فئات مفعّلة للمكافآت.'); return; }
     final title = TextEditingController(text: item?['title_ar']?.toString() ?? '');
     final description = TextEditingController(text: item?['description_ar']?.toString() ?? '');
     final points = TextEditingController(text: item?['points_cost']?.toString() ?? '500');
@@ -3144,8 +3178,8 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     bool active = item?['is_active'] == true;
     bool saving = false;
     String? errorMessage;
-    String category = categories.any((c) => c['category_key'] == item?['category'])
-        ? item!['category'].toString() : categories.first['category_key'].toString();
+    String category = editableCategories.any((c) => c['category_key'] == item?['category'])
+        ? item!['category'].toString() : editableCategories.first['category_key'].toString();
     XFile? pickedImage;
     Uint8List? previewBytes;
     String? imageUrl = item?['image_url']?.toString();
@@ -3168,7 +3202,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
               DropdownButtonFormField<String>(
                 value: category,
                 decoration: const InputDecoration(labelText: 'فئة المكافأة'),
-                items: categories.map((c) => DropdownMenuItem<String>(value: c['category_key'].toString(), child: Text(c['title_ar']?.toString() ?? c['category_key'].toString()))).toList(),
+                items: editableCategories.map((c) => DropdownMenuItem<String>(value: c['category_key'].toString(), child: Text(c['title_ar']?.toString() ?? c['category_key'].toString()))).toList(),
                 onChanged: saving ? null : (v) { if (v != null) setDialog(() => category = v); },
               ),
               const SizedBox(height: 12),
@@ -3498,7 +3532,13 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     String? categoriesError; String? redemptionsError;
     try { categories = await loadCategories(); } catch (error) { categoriesError = error.toString(); }
     try { redemptions = await loadRedemptions(); } catch (error) { redemptionsError = error.toString(); }
-    return {'catalog': catalog, 'categories': categories, 'redemptions': redemptions, 'categoriesError': categoriesError, 'redemptionsError': redemptionsError};
+    bool storeEnabled = true;
+    String? settingsError;
+    try {
+      final settings = await Supabase.instance.client.from('reward_store_settings').select('store_enabled').eq('id', 1).maybeSingle();
+      storeEnabled = settings?['store_enabled'] == true;
+    } catch (error) { settingsError = error.toString(); }
+    return {'catalog': catalog, 'categories': categories, 'redemptions': redemptions, 'categoriesError': categoriesError, 'redemptionsError': redemptionsError, 'storeEnabled': storeEnabled, 'settingsError': settingsError};
   }
 
   @override
@@ -3513,7 +3553,24 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
       final redemptions = data['redemptions'] as List<Map<String,dynamic>>;
       final categoriesError = data['categoriesError'] as String?;
       final redemptionsError = data['redemptionsError'] as String?;
+      final settingsError = data['settingsError'] as String?;
+      final storeEnabled = data['storeEnabled'] == true;
       return ListView(padding: const EdgeInsets.all(14), children: [
+        if (settingsError != null) Card(color: Colors.orange.withOpacity(.10), child: Padding(padding: const EdgeInsets.all(12), child: Text('تعذر تحميل إعدادات المتجر: $settingsError'))),
+        Card(child: SwitchListTile(
+          value: storeEnabled,
+          onChanged: busy ? null : toggleRewardStore,
+          title: const Text('تشغيل متجر المكافآت', style: TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(storeEnabled ? 'المتجر متاح للمستخدمين.' : 'المتجر متوقف ولن تظهر عناصره للمستخدمين.'),
+          secondary: Icon(storeEnabled ? Icons.storefront : Icons.storefront_outlined, color: storeEnabled ? Colors.green : Colors.orange),
+        )),
+        const Padding(padding: EdgeInsets.fromLTRB(4, 12, 4, 4), child: Text('تصنيفات المتجر', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+        ...categories.map((c) => Card(child: SwitchListTile(
+          value: c['is_enabled'] == true,
+          onChanged: busy ? null : (_) => toggleStoreCategory(c),
+          title: Text(c['title_ar']?.toString() ?? c['category_key']?.toString() ?? ''),
+          subtitle: Text(c['category_key']?.toString() ?? ''),
+        ))),
         if (categoriesError != null) Card(color: Colors.orange.withOpacity(.10), child: Padding(padding: const EdgeInsets.all(12), child: Text('تعذر تحميل فئات المكافآت: $categoriesError'))),
         if (redemptionsError != null) Card(color: Colors.orange.withOpacity(.10), child: Padding(padding: const EdgeInsets.all(12), child: Text('تعذر تحميل طلبات الاستبدال، لكن يمكنك إدارة الكتالوج. التفاصيل: $redemptionsError'))),
         SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : () => addProductWizard(categories), icon: const Icon(Icons.add), label: const Text('إضافة منتج وباقاته'))),
