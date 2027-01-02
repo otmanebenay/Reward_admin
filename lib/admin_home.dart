@@ -3142,86 +3142,123 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     final points = TextEditingController(text: item?['points_cost']?.toString() ?? '500');
     final stock = TextEditingController(text: item?['stock_quantity']?.toString() ?? '');
     bool active = item?['is_active'] == true;
+    bool saving = false;
+    String? errorMessage;
     String category = categories.any((c) => c['category_key'] == item?['category'])
         ? item!['category'].toString() : categories.first['category_key'].toString();
     XFile? pickedImage;
     Uint8List? previewBytes;
     String? imageUrl = item?['image_url']?.toString();
 
-    final ok = await showAdminPage<bool>(context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-        title: Text(item == null ? 'إضافة مكافأة رقمية' : 'تعديل المكافأة'),
-        content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            TextField(controller: title, maxLength: 100, decoration: const InputDecoration(labelText: 'اسم المكافأة بالعربية')),
-            TextField(controller: description, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(labelText: 'وصف المكافأة وتفاصيلها')),
-            DropdownButtonFormField<String>(
-              value: category,
-              decoration: const InputDecoration(labelText: 'فئة المكافأة'),
-              items: categories.map((c) => DropdownMenuItem<String>(value: c['category_key'].toString(), child: Text(c['title_ar']?.toString() ?? c['category_key'].toString()))).toList(),
-              onChanged: (v) { if (v != null) setDialog(() => category = v); },
+    try {
+      final ok = await showAdminPage<bool>(context: context,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+          title: Text(item == null ? 'إضافة مكافأة رقمية' : 'تعديل المكافأة'),
+          content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (errorMessage != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.red.withOpacity(.10), borderRadius: BorderRadius.circular(8)),
+                  child: Text(errorMessage!, style: const TextStyle(color: Colors.redAccent)),
+                ),
+              TextField(controller: title, maxLength: 100, decoration: const InputDecoration(labelText: 'اسم المكافأة بالعربية')),
+              TextField(controller: description, maxLines: 3, maxLength: 1000, decoration: const InputDecoration(labelText: 'وصف المكافأة وتفاصيلها')),
+              DropdownButtonFormField<String>(
+                value: category,
+                decoration: const InputDecoration(labelText: 'فئة المكافأة'),
+                items: categories.map((c) => DropdownMenuItem<String>(value: c['category_key'].toString(), child: Text(c['title_ar']?.toString() ?? c['category_key'].toString()))).toList(),
+                onChanged: saving ? null : (v) { if (v != null) setDialog(() => category = v); },
+              ),
+              const SizedBox(height: 12),
+              const Align(alignment: Alignment.centerRight, child: Text('صورة المكافأة', style: TextStyle(fontWeight: FontWeight.w600))),
+              const SizedBox(height: 8),
+              Container(height: 150, decoration: BoxDecoration(color: const Color(0xFF1D2A3D), borderRadius: BorderRadius.circular(12)), alignment: Alignment.center,
+                child: previewBytes != null
+                  ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(previewBytes!, fit: BoxFit.contain, width: double.infinity, height: 150))
+                  : (imageUrl != null && imageUrl!.isNotEmpty)
+                    ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(imageUrl!, fit: BoxFit.contain, width: double.infinity, height: 150, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, size: 42)))
+                    : const Icon(Icons.image_outlined, size: 42, color: Color(0xFF94A3B8))),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: saving ? null : () async {
+                  try {
+                    final selected = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1400);
+                    if (selected != null) {
+                      final bytes = await selected.readAsBytes();
+                      setDialog(() { pickedImage = selected; previewBytes = bytes; errorMessage = null; });
+                    }
+                  } catch (e) {
+                    setDialog(() => errorMessage = 'تعذر اختيار الصورة: $e');
+                  }
+                },
+                icon: const Icon(Icons.photo_library_outlined), label: const Text('اختيار صورة من الهاتف'),
+              ),
+              TextField(controller: points, enabled: !saving, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'تكلفة المكافأة بالنقاط')),
+              TextField(controller: stock, enabled: !saving, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الكمية (اتركها فارغة لمخزون غير محدود)')),
+              const SizedBox(height: 8),
+              const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.lock_outline), title: Text('مكافأة رقمية — تسليم يدوي'), subtitle: Text('يتم إدخال رمز أو رابط التسليم عند معالجة طلب المستخدم.')),
+              SwitchListTile(contentPadding: EdgeInsets.zero, value: active, title: const Text('نشر المكافأة للمستخدمين'), onChanged: saving ? null : (v) => setDialog(() => active = v)),
+            ]))),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(ctx, rootNavigator: true).pop(false),
+              child: const Text('إلغاء'),
             ),
-            const SizedBox(height: 12),
-            const Align(alignment: Alignment.centerRight, child: Text('صورة المكافأة', style: TextStyle(fontWeight: FontWeight.w600))),
-            const SizedBox(height: 8),
-            Container(height: 150, decoration: BoxDecoration(color: const Color(0xFF1D2A3D), borderRadius: BorderRadius.circular(12)), alignment: Alignment.center,
-              child: previewBytes != null
-                ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(previewBytes!, fit: BoxFit.contain, width: double.infinity, height: 150))
-                : (imageUrl != null && imageUrl!.isNotEmpty)
-                  ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(imageUrl!, fit: BoxFit.contain, width: double.infinity, height: 150, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, size: 42)))
-                  : const Icon(Icons.image_outlined, size: 42, color: const Color(0xFF94A3B8))),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final selected = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1400);
-                if (selected != null) {
-                  final bytes = await selected.readAsBytes();
-                  setDialog(() { pickedImage = selected; previewBytes = bytes; });
+            FilledButton(
+              onPressed: saving ? null : () async {
+                final parsedPoints = int.tryParse(points.text.trim());
+                final parsedStock = stock.text.trim().isEmpty ? null : int.tryParse(stock.text.trim());
+                if (title.text.trim().length < 2 || title.text.trim().length > 100 || parsedPoints == null || parsedPoints <= 0 ||
+                    (stock.text.trim().isNotEmpty && (parsedStock == null || parsedStock < 0))) {
+                  setDialog(() => errorMessage = 'تحقق من الاسم والتكلفة والكمية قبل الحفظ.');
+                  return;
+                }
+                setDialog(() { saving = true; errorMessage = null; });
+                if (mounted) setState(() => busy = true);
+                try {
+                  String? savedImageUrl = imageUrl;
+                  if (pickedImage != null) {
+                    final ext = pickedImage!.name.split('.').last.toLowerCase();
+                    if (!{'jpg','jpeg','png','webp'}.contains(ext)) {
+                      throw Exception('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.');
+                    }
+                    final mime = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
+                    final path = 'catalog/${DateTime.now().microsecondsSinceEpoch}.$ext';
+                    final bytes = await pickedImage!.readAsBytes();
+                    await Supabase.instance.client.storage.from('reward-products').uploadBinary(
+                      path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false),
+                    );
+                    savedImageUrl = Supabase.instance.client.storage.from('reward-products').getPublicUrl(path);
+                  }
+                  await Supabase.instance.client.rpc('admin_upsert_reward_catalog_v2', params: {
+                    'p_id': item?['id'], 'p_title_ar': title.text.trim(), 'p_description_ar': description.text.trim(),
+                    'p_points_cost': parsedPoints, 'p_stock_quantity': parsedStock, 'p_image_url': savedImageUrl,
+                    'p_is_active': active, 'p_category': category,
+                  });
+                  if (!ctx.mounted) return;
+                  Navigator.of(ctx, rootNavigator: true).pop(true);
+                } catch (e) {
+                  if (ctx.mounted) setDialog(() => errorMessage = 'تعذر حفظ المكافأة: $e');
+                } finally {
+                  if (mounted) setState(() => busy = false);
+                  if (ctx.mounted) setDialog(() => saving = false);
                 }
               },
-              icon: const Icon(Icons.photo_library_outlined), label: const Text('اختيار صورة من الهاتف'),
+              child: saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('حفظ المكافأة'),
             ),
-            TextField(controller: points, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'تكلفة المكافأة بالنقاط')),
-            TextField(controller: stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الكمية (اتركها فارغة لمخزون غير محدود)')),
-            const SizedBox(height: 8),
-            const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.lock_outline), title: Text('مكافأة رقمية — تسليم يدوي'), subtitle: Text('يتم إدخال رمز أو رابط التسليم عند معالجة طلب المستخدم.')),
-            SwitchListTile(contentPadding: EdgeInsets.zero, value: active, title: const Text('نشر المكافأة للمستخدمين'), onChanged: (v) => setDialog(() => active = v)),
-          ]))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx,false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx,true), child: const Text('حفظ المكافأة')),
-        ],
-      )));
-    if (ok == true) {
-      final parsedPoints = int.tryParse(points.text.trim());
-      final parsedStock = stock.text.trim().isEmpty ? null : int.tryParse(stock.text.trim());
-      if (title.text.trim().length < 2 || title.text.trim().length > 100 || parsedPoints == null || parsedPoints <= 0 ||
-          (stock.text.trim().isNotEmpty && (parsedStock == null || parsedStock < 0))) {
-        toast('تحقق من الاسم والتكلفة والكمية قبل الحفظ.');
-      } else {
-        setState(() => busy = true);
-        try {
-          if (pickedImage != null) {
-            final ext = pickedImage!.name.split('.').last.toLowerCase();
-            if (!{'jpg','jpeg','png','webp'}.contains(ext)) throw Exception('صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP.');
-            final mime = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
-            final path = 'catalog/${DateTime.now().microsecondsSinceEpoch}.$ext';
-            final bytes = await pickedImage!.readAsBytes();
-            await Supabase.instance.client.storage.from('reward-products').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: mime, upsert: false));
-            imageUrl = Supabase.instance.client.storage.from('reward-products').getPublicUrl(path);
-          }
-          await Supabase.instance.client.rpc('admin_upsert_reward_catalog_v2', params: {
-            'p_id': item?['id'], 'p_title_ar': title.text.trim(), 'p_description_ar': description.text.trim(),
-            'p_points_cost': parsedPoints, 'p_stock_quantity': parsedStock, 'p_image_url': imageUrl,
-            'p_is_active': active, 'p_category': category,
-          });
-          toast('تم حفظ المكافأة وصورتها بنجاح.');
-          if (mounted) setState(() => version++);
-        } catch (e) { toast('تعذر حفظ المكافأة: $e'); }
-        finally { if (mounted) setState(() => busy = false); }
+          ],
+        )));
+      if (ok == true && mounted) {
+        toast('تم حفظ المكافأة بنجاح.');
+        setState(() => version++);
       }
+    } finally {
+      title.dispose(); description.dispose(); points.dispose(); stock.dispose();
     }
-    title.dispose(); description.dispose(); points.dispose(); stock.dispose();
   }
 
   Future<void> deleteReward(Map<String, dynamic> item) async {
