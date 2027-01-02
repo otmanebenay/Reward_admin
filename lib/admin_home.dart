@@ -3371,7 +3371,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
               const Text('2. اختر المنتج', style: TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Wrap(spacing: 7, runSpacing: 7, children: products[category]!.map((p) => ChoiceChip(
-                avatar: Image.network('https://cdn.simpleicons.org/\${p['slug']}', width: 20, height: 20,
+                avatar: Image.network('https://cdn.simpleicons.org/${p['slug']}', width: 20, height: 20,
                   errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 17)),
                 label: Text(p['name']!), selected: productName == p['name'],
                 onSelected: saving ? null : (_) => setDialog(() { productName = p['name']!; resetPacks(productName); errorMessage = null; }),
@@ -3394,7 +3394,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
                 final row = packs[i];
                 return Card(margin: const EdgeInsets.only(bottom: 8), child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
                   Row(children: [
-                    Expanded(child: Text('الباقة \${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Expanded(child: Text('الباقة ${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700))),
                     IconButton(tooltip: 'حذف الباقة',
                       onPressed: saving || packs.length == 1 ? null : () => setDialog(() {
                         final removed = packs.removeAt(i);
@@ -3411,7 +3411,7 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
               }),
               const SizedBox(height: 8),
               Row(children: [
-                Image.network('https://cdn.simpleicons.org/\${products[category]!.firstWhere((p) => p['name'] == productName)['slug']}', width: 25, height: 25,
+                Image.network('https://cdn.simpleicons.org/${products[category]!.firstWhere((p) => p['name'] == productName)['slug']}', width: 25, height: 25,
                   errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
                 const SizedBox(width: 8),
                 const Expanded(child: Text('سيُضاف شعار المنتج تلقائياً لكل باقة.', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)))),
@@ -3438,14 +3438,14 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
                 try {
                   for (final row in packs) {
                     final packName = row['name']!.text.trim();
-                    final currency = product['currency']!.isEmpty ? '' : ' \${product['currency']}';
+                    final currency = product['currency']!.isEmpty ? '' : ' ${product['currency']}';
                     await Supabase.instance.client.rpc('admin_upsert_reward_catalog_v2', params: {
                       'p_id': null,
-                      'p_title_ar': '\${product['name']} - $packName$currency',
-                      'p_description_ar': '\${categoryNames[category] ?? category} · \${product['name']} · $packName',
+                      'p_title_ar': '${product['name']} - $packName$currency',
+                      'p_description_ar': '${categoryNames[category] ?? category} · ${product['name']} · $packName',
                       'p_points_cost': int.parse(row['points']!.text.trim()),
                       'p_stock_quantity': row['stock']!.text.trim().isEmpty ? null : int.parse(row['stock']!.text.trim()),
-                      'p_image_url': 'https://cdn.simpleicons.org/\${product['slug']}',
+                      'p_image_url': 'https://cdn.simpleicons.org/${product['slug']}',
                       'p_is_active': true, 'p_category': category,
                     });
                   }
