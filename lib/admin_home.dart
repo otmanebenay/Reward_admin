@@ -3261,6 +3261,179 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
     }
   }
 
+  Future<void> addProductWizard(List<Map<String,dynamic>> categories) async {
+    const products = <String, List<Map<String,String>>>{
+      'gift_card': [
+        {'name':'PayPal','slug':'paypal','packs':'5,10,20,25,30,35','currency':'USD'},
+        {'name':'Google Play','slug':'googleplay','packs':'5,10,20,50','currency':'USD'},
+        {'name':'Apple','slug':'apple','packs':'5,10,20,50','currency':'USD'},
+        {'name':'PlayStation','slug':'playstation','packs':'10,20,50','currency':'USD'},
+        {'name':'Steam','slug':'steam','packs':'5,10,20,50','currency':'USD'},
+      ],
+      'mobile_topup': [
+        {'name':'Orange','slug':'orange','packs':'5,10,20,50','currency':'DH'},
+        {'name':'inwi','slug':'inwi','packs':'5,10,20,50','currency':'DH'},
+        {'name':'IAM','slug':'iam','packs':'5,10,20,50','currency':'DH'},
+      ],
+      'game_topup': [
+        {'name':'PUBG Mobile','slug':'pubg','packs':'60 UC,325 UC,660 UC,1800 UC','currency':''},
+        {'name':'Free Fire','slug':'garena','packs':'100 Diamonds,310 Diamonds,520 Diamonds','currency':''},
+        {'name':'Roblox','slug':'roblox','packs':'400 Robux,800 Robux,1700 Robux','currency':''},
+        {'name':'Mobile Legends','slug':'mobilelegends','packs':'86 Diamonds,172 Diamonds,257 Diamonds','currency':''},
+      ],
+      'subscription': [
+        {'name':'Netflix','slug':'netflix','packs':'شهر واحد,3 أشهر,6 أشهر','currency':''},
+        {'name':'Spotify','slug':'spotify','packs':'شهر واحد,3 أشهر,12 شهراً','currency':''},
+        {'name':'YouTube Premium','slug':'youtube','packs':'شهر واحد,3 أشهر,12 شهراً','currency':''},
+        {'name':'Canva Pro','slug':'canva','packs':'شهر واحد,3 أشهر,12 شهراً','currency':''},
+      ],
+    };
+    const categoryNames = {
+      'gift_card':'بطاقات الهدايا', 'mobile_topup':'تعبئة الهاتف',
+      'game_topup':'شحن الألعاب', 'subscription':'الاشتراكات',
+    };
+    final available = categories.where((c) => products.containsKey(c['category_key']?.toString())).toList();
+    if (available.isEmpty) { toast('لا توجد فئات مفعّلة متوافقة مع معالج إضافة المنتجات.'); return; }
+    String category = available.first['category_key'].toString();
+    String productName = products[category]!.first['name']!;
+    List<Map<String,TextEditingController>> packs = [];
+    bool saving = false;
+    String? errorMessage;
+    void resetPacks(String product) {
+      final item = products[category]!.firstWhere((p) => p['name'] == product);
+      for (final row in packs) { row['name']!.dispose(); row['points']!.dispose(); row['stock']!.dispose(); }
+      packs = [item['packs']!.split(',').first].map((name) => {
+        'name': TextEditingController(text: name),
+        'points': TextEditingController(),
+        'stock': TextEditingController(),
+      }).toList();
+    }
+    resetPacks(productName);
+    try {
+      final ok = await showAdminPage<bool>(context: context, builder: (ctx) =>
+        StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('إضافة منتج وباقاته'),
+          content: SizedBox(width: 520, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (errorMessage != null)
+                Container(padding: const EdgeInsets.all(10), margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(color: Colors.red.withOpacity(.10), borderRadius: BorderRadius.circular(8)),
+                  child: Text(errorMessage!, style: const TextStyle(color: Colors.redAccent))),
+              const Text('1. اختر القسم', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 7),
+              DropdownButtonFormField<String>(
+                value: category,
+                items: available.map((c) => DropdownMenuItem(
+                  value: c['category_key'].toString(),
+                  child: Text(c['title_ar']?.toString() ?? categoryNames[c['category_key']] ?? c['category_key'].toString()),
+                )).toList(),
+                onChanged: saving ? null : (value) {
+                  if (value == null) return;
+                  setDialog(() { category = value; productName = products[category]!.first['name']!; resetPacks(productName); errorMessage = null; });
+                },
+              ),
+              const SizedBox(height: 15),
+              const Text('2. اختر المنتج', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 7, runSpacing: 7, children: products[category]!.map((p) => ChoiceChip(
+                avatar: Image.network('https://cdn.simpleicons.org/\${p['slug']}', width: 20, height: 20,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 17)),
+                label: Text(p['name']!), selected: productName == p['name'],
+                onSelected: saving ? null : (_) => setDialog(() { productName = p['name']!; resetPacks(productName); errorMessage = null; }),
+              )).toList()),
+              const SizedBox(height: 15),
+              Row(children: [
+                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('3. باقات المنتج', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text('حدد نقاط ومخزون كل باقة بشكل مستقل.', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+                ])),
+                TextButton.icon(
+                  onPressed: saving ? null : () => setDialog(() => packs.add({
+                    'name': TextEditingController(), 'points': TextEditingController(), 'stock': TextEditingController(),
+                  })),
+                  icon: const Icon(Icons.add, size: 17), label: const Text('إضافة باقة'),
+                ),
+              ]),
+              const SizedBox(height: 8),
+              ...List.generate(packs.length, (i) {
+                final row = packs[i];
+                return Card(margin: const EdgeInsets.only(bottom: 8), child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
+                  Row(children: [
+                    Expanded(child: Text('الباقة \${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    IconButton(tooltip: 'حذف الباقة',
+                      onPressed: saving || packs.length == 1 ? null : () => setDialog(() {
+                        final removed = packs.removeAt(i);
+                        for (final c in removed.values) { c.dispose(); }
+                      }),
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+                  ]),
+                  TextField(controller: row['name'], enabled: !saving, decoration: const InputDecoration(labelText: 'اسم / قيمة الباقة')),
+                  const SizedBox(height: 8),
+                  TextField(controller: row['points'], enabled: !saving, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'النقاط المطلوبة')),
+                  const SizedBox(height: 8),
+                  TextField(controller: row['stock'], enabled: !saving, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المخزون (فارغ = غير محدود)')),
+                ])));
+              }),
+              const SizedBox(height: 8),
+              Row(children: [
+                Image.network('https://cdn.simpleicons.org/\${products[category]!.firstWhere((p) => p['name'] == productName)['slug']}', width: 25, height: 25,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('سيُضاف شعار المنتج تلقائياً لكل باقة.', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)))),
+              ]),
+            ],
+          ))),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.of(ctx, rootNavigator: true).pop(false), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: saving ? null : () async {
+                final product = products[category]!.firstWhere((p) => p['name'] == productName);
+                for (final row in packs) {
+                  final points = int.tryParse(row['points']!.text.trim());
+                  final stockText = row['stock']!.text.trim();
+                  final stock = stockText.isEmpty ? null : int.tryParse(stockText);
+                  if (row['name']!.text.trim().isEmpty || points == null || points <= 0 ||
+                      (stockText.isNotEmpty && (stock == null || stock < 0))) {
+                    setDialog(() => errorMessage = 'تحقق من اسم كل باقة والنقاط والمخزون.');
+                    return;
+                  }
+                }
+                setDialog(() { saving = true; errorMessage = null; });
+                if (mounted) setState(() => busy = true);
+                try {
+                  for (final row in packs) {
+                    final packName = row['name']!.text.trim();
+                    final currency = product['currency']!.isEmpty ? '' : ' \${product['currency']}';
+                    await Supabase.instance.client.rpc('admin_upsert_reward_catalog_v2', params: {
+                      'p_id': null,
+                      'p_title_ar': '\${product['name']} - $packName$currency',
+                      'p_description_ar': '\${categoryNames[category] ?? category} · \${product['name']} · $packName',
+                      'p_points_cost': int.parse(row['points']!.text.trim()),
+                      'p_stock_quantity': row['stock']!.text.trim().isEmpty ? null : int.parse(row['stock']!.text.trim()),
+                      'p_image_url': 'https://cdn.simpleicons.org/\${product['slug']}',
+                      'p_is_active': true, 'p_category': category,
+                    });
+                  }
+                  if (!ctx.mounted) return;
+                  Navigator.of(ctx, rootNavigator: true).pop(true);
+                } catch (e) {
+                  if (ctx.mounted) setDialog(() => errorMessage = 'تعذر حفظ الباقات. قد تكون بعض الباقات السابقة قد حُفظت بالفعل. التفاصيل: $e');
+                } finally {
+                  if (mounted) setState(() => busy = false);
+                  if (ctx.mounted) setDialog(() => saving = false);
+                }
+              },
+              child: saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('حفظ المنتج والباقات'),
+            ),
+          ],
+        )));
+      if (ok == true && mounted) { toast('تمت إضافة المنتج وباقاته.'); setState(() => version++); }
+    } finally {
+      for (final row in packs) { for (final c in row.values) { c.dispose(); } }
+    }
+  }
+
   Future<void> deleteReward(Map<String, dynamic> item) async {
     final name = item['title_ar']?.toString() ?? 'هذه المكافأة';
     final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -3343,7 +3516,9 @@ class _RewardCatalogAdminPageState extends State<RewardCatalogAdminPage> {
       return ListView(padding: const EdgeInsets.all(14), children: [
         if (categoriesError != null) Card(color: Colors.orange.withOpacity(.10), child: Padding(padding: const EdgeInsets.all(12), child: Text('تعذر تحميل فئات المكافآت: $categoriesError'))),
         if (redemptionsError != null) Card(color: Colors.orange.withOpacity(.10), child: Padding(padding: const EdgeInsets.all(12), child: Text('تعذر تحميل طلبات الاستبدال، لكن يمكنك إدارة الكتالوج. التفاصيل: $redemptionsError'))),
-        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : () => editReward(null, categories), icon: const Icon(Icons.add), label: const Text('إضافة مكافأة جديدة'))),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : () => addProductWizard(categories), icon: const Icon(Icons.add), label: const Text('إضافة منتج وباقاته'))),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(onPressed: busy ? null : () => editReward(null, categories), icon: const Icon(Icons.add_box_outlined), label: const Text('إضافة مكافأة منفردة')),
         const SizedBox(height: 12),
         const Text('كتالوج المكافآت الرقمية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         if (catalog.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('لم تتم إضافة مكافآت بعد. أضف مكافأة وحدد فئتها وصورتها ثم فعّل نشرها.'))),
